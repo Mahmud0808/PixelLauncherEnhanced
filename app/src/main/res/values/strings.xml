@@ -212,7 +212,7 @@
     <string name="home_layout_failed">Couldn\'t access the launcher layout</string>
     <string name="home_layout_no_launcher">No supported launcher found</string>
     <string name="home_layout_invalid_file">Not a valid home screen layout backup</string>
-    <string name="home_layout_grid_mismatch">This backup uses a %1$s grid. Change the launcher grid from %2$s to %1$s and try again.</string>
+    <string name="home_layout_grid_mismatch">This backup uses the %1$s app grid. Change the app grid from %2$s to %1$s in your launcher settings, not in PLEnhanced, and try again.</string>
     <string name="home_layout_newer_launcher">This backup was made with a newer launcher version</string>
     <string name="developer_options_title">Developer options</string>
     <string name="developer_options_desc">Enable hidden developer options</string>
