@@ -41,6 +41,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.NotificationDots
 import com.drdisagree.pixellauncherenhanced.xposed.mods.OpacityModifier
 import com.drdisagree.pixellauncherenhanced.xposed.mods.PageTransitions
 import com.drdisagree.pixellauncherenhanced.xposed.mods.QuickLaunch
+import com.drdisagree.pixellauncherenhanced.xposed.mods.SearchPillAboveDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ShortcutBadge
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartSpace
 import com.drdisagree.pixellauncherenhanced.xposed.mods.TaskbarHandle
@@ -64,6 +65,7 @@ object EntryList {
         BlurPanels::class.java,
         GestureMod::class.java,
         HotseatMod::class.java,
+        SearchPillAboveDock::class.java,
         FreeformMod::class.java,
         IconTextSize::class.java,
         SmartSpace::class.java,

@@ -4,6 +4,7 @@ import android.os.Bundle
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.ui.base.ControlledPreferenceFragmentCompat
 
 class DockMods : ControlledPreferenceFragmentCompat() {
@@ -25,6 +26,6 @@ class DockMods : ControlledPreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
-        hideLiquidBelowTiramisu(DOCK_BACKGROUND, SEARCH_BAR_BACKGROUND)
+        hideLiquidBelowTiramisu(DOCK_BACKGROUND, SEARCH_BAR_BACKGROUND, SEARCH_PILL_BACKGROUND)
     }
 }

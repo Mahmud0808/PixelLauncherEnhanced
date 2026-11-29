@@ -273,6 +273,13 @@ class GlassPreviewView @JvmOverloads constructor(
                 listOf(Element(RectF(dp(24f), centerY - height / 2f, width - dp(24f), centerY + height / 2f), height / 2f))
             }
 
+            GlassTarget.SEARCH_PILL -> {
+                val height = dp(48f)
+                val pillWidth = dp(160f)
+                val left = (width - pillWidth) / 2f
+                listOf(Element(RectF(left, centerY - height / 2f, left + pillWidth, centerY + height / 2f), height / 2f))
+            }
+
             GlassTarget.SMARTSPACE -> {
                 val height = dp(72f)
                 listOf(Element(RectF(dp(16f), centerY - height / 2f, width - dp(16f), centerY + height / 2f), dp(24f)))
@@ -406,6 +413,19 @@ class GlassPreviewView @JvmOverloads constructor(
                 canvas.drawRoundRect(
                     rect.left + dp(24f), rect.centerY() + dp(26f),
                     rect.left + dp(150f), rect.centerY() + dp(36f),
+                    dp(5f), dp(5f), linePaint
+                )
+            }
+
+            GlassTarget.SEARCH_PILL -> {
+                val icon = ContextCompat.getDrawable(context, R.drawable.ic_search)
+                val size = dp(20f)
+                val left = rect.left + dp(28f)
+                drawGlyph(canvas, icon, RectF(left, rect.centerY() - size / 2f, left + size, rect.centerY() + size / 2f), content, 0f)
+                linePaint.color = ColorUtils.setAlphaComponent(content, LINE_ALPHA)
+                canvas.drawRoundRect(
+                    left + size + dp(12f), rect.centerY() - dp(5f),
+                    rect.right - dp(28f), rect.centerY() + dp(5f),
                     dp(5f), dp(5f), linePaint
                 )
             }

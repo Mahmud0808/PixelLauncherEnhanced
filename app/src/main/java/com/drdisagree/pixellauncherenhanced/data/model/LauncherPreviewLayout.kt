@@ -7,5 +7,6 @@ data class LauncherPreviewLayout(
     val searchBar: Boolean,
     val searchAbove: Boolean,
     val glance: Boolean,
-    val pageIndicator: Boolean
+    val pageIndicator: Boolean,
+    val searchPill: Boolean = false
 )

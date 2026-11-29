@@ -32,10 +32,14 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BACKGROUN
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND_BLUR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND_OPACITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_STYLE
@@ -128,12 +132,14 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
         val dockMode: String,
         val dockAttached: Boolean,
         val searchMode: String,
+        val pillMode: String,
         val folderColumns: Int,
         val folderRows: Int,
         val folderMode: String,
         val widgetMode: String,
         val dockGlass: Glass,
         val searchGlass: Glass,
+        val pillGlass: Glass,
         val widgetGlass: Glass,
         val folderGlass: Glass,
         val drawerColumns: Int,
@@ -249,12 +255,14 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
             dockMode = PanelBackground.supported(RPrefs.getString(DOCK_BACKGROUND, PanelBackground.OFF)),
             dockAttached = RPrefs.getString(DOCK_BLUR_STYLE, DOCK_FLOATING) == DOCK_ATTACHED,
             searchMode = PanelBackground.supported(RPrefs.getString(SEARCH_BAR_BACKGROUND, PanelBackground.OFF)),
+            pillMode = PanelBackground.supported(RPrefs.getString(SEARCH_PILL_BACKGROUND, PanelBackground.OFF)),
             folderColumns = RPrefs.getSliderInt(FOLDER_GRID_COLUMNS, 0).takeIf { it > 0 }?.coerceAtMost(6) ?: DEFAULT_FOLDER_COLUMNS,
             folderRows = RPrefs.getSliderInt(FOLDER_GRID_ROWS, 0).takeIf { it > 0 }?.coerceAtMost(6) ?: DEFAULT_FOLDER_ROWS,
             folderMode = PanelBackground.supported(RPrefs.getString(FOLDER_BACKGROUND, PanelBackground.OFF)),
             widgetMode = PanelBackground.supported(RPrefs.getString(WIDGET_BACKGROUND, PanelBackground.OFF)),
             dockGlass = Glass(RPrefs.getSliderInt(DOCK_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(DOCK_BLUR_TINT, DEFAULT_TINT)),
             searchGlass = Glass(RPrefs.getSliderInt(SEARCH_BAR_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(SEARCH_BAR_BLUR_TINT, DEFAULT_TINT)),
+            pillGlass = Glass(RPrefs.getSliderInt(SEARCH_PILL_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(SEARCH_PILL_BLUR_TINT, DEFAULT_TINT)),
             widgetGlass = Glass(RPrefs.getSliderInt(WIDGET_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(WIDGET_BLUR_TINT, DEFAULT_TINT)),
             folderGlass = Glass(RPrefs.getSliderInt(FOLDER_BACKGROUND_BLUR, DEFAULT_BLUR), RPrefs.getSliderInt(FOLDER_BACKGROUND_OPACITY, DEFAULT_TINT)),
             drawerColumns = RPrefs.getSliderInt(APP_DRAWER_GRID_COLUMNS, 0).takeIf { it > 0 }?.coerceAtMost(8) ?: columns,
@@ -362,6 +370,9 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
             }
             drawPageIndicator(this, swipe)
             drawDockRow(this, columns, dockMode())
+            if (searchPillAbove()) {
+                drawSearchPill(this)
+            }
             drawSearchBar(this, searchMode())
             drawNavHandle(this)
         }
@@ -422,6 +433,9 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
             drawGrid(this, columns, homeRows(), 1f) { r, c -> r >= homeRows() - 2 || (r + c) % 4 == 0 }
             drawPageIndicator(this, 0f)
             drawDockRow(this, columns, dockMode())
+            if (searchPillAbove()) {
+                drawSearchPill(this)
+            }
             drawSearchBar(this, searchMode())
             drawNavHandle(this)
         }
@@ -887,6 +901,7 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
     }
 
     private fun drawPageIndicator(canvas: Canvas, swipe: Float) {
+        if (searchPillAbove()) return
         val y = gridBottom() + screen.height() * 0.025f
         val gap = screen.width() * 0.05f
         for (i in 0..1) {
@@ -940,6 +955,43 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
         fill.color = withAlpha(if (mode == PanelBackground.OFF) onSurfaceVariant else Color.WHITE, 0.7f)
         canvas.drawCircle(rect.right - h * 0.55f, cy, h * 0.15f, fill)
         canvas.drawCircle(rect.right - h * 1.15f, cy, h * 0.15f, fill)
+        if (layer >= 0) canvas.restoreToCount(layer)
+    }
+
+    private fun drawSearchPill(canvas: Canvas) {
+        if (dockShown <= 0f) return
+        val layer = if (dockShown < 1f) canvas.saveLayerAlpha(screen, (dockShown * 255).toInt()) else -1
+        val columns = homeColumns()
+        val size = iconSize(columns, homeRows())
+        val cy = screen.top + screen.height() * (lerp(0.9f, rowFraction(), searchShown) + (1f - dockShown) * 0.06f + navLift())
+        val dockTop = if (active.dockAttached) cy - size * 0.9f else cy - size * 0.75f
+        val pillH = size * 0.38f
+        val pillW = screen.width() * 0.22f
+        val pillCy = dockTop - pillH * 0.75f
+        rect.set(screen.centerX() - pillW / 2, pillCy - pillH / 2, screen.centerX() + pillW / 2, pillCy + pillH / 2)
+        drawPanel(canvas, rect, pillH / 2, active.pillMode, native = true, glass = active.pillGlass)
+
+        val iconSize = pillH * 0.45f
+        val iconX = rect.left + pillH * 0.65f
+        val iconY = pillCy
+        stroke.shader = null
+        stroke.color = withAlpha(onSurface, 0.85f)
+        stroke.strokeWidth = 1.2f * density
+        canvas.drawCircle(iconX, iconY - iconSize * 0.08f, iconSize * 0.32f, stroke)
+        canvas.drawLine(
+            iconX + iconSize * 0.22f, iconY + iconSize * 0.14f,
+            iconX + iconSize * 0.42f, iconY + iconSize * 0.34f, stroke
+        )
+
+        fill.shader = null
+        fill.color = withAlpha(onSurface, 0.75f)
+        val textLeft = iconX + iconSize * 0.7f
+        val textRight = rect.right - pillH * 0.5f
+        val textH = pillH * 0.2f
+        if (textRight > textLeft) {
+            inner.set(textLeft, iconY - textH / 2, textRight, iconY + textH / 2)
+            canvas.drawRoundRect(inner, textH / 2, textH / 2, fill)
+        }
         if (layer >= 0) canvas.restoreToCount(layer)
     }
 
@@ -1232,6 +1284,8 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
 
     private fun searchAbove() = RPrefs.getBoolean(DOCK_SEARCH_BAR_ABOVE, false)
 
+    private fun searchPillAbove() = !dockHidden() && searchHidden() && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false)
+
     private fun color(attr: Int) = MaterialColors.getColor(context, attr, Color.GRAY)
 
     private fun withAlpha(color: Int, alpha: Float) =
@@ -1248,7 +1302,7 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
         private const val REFERENCE_SCREEN_DP = 412f
         private const val BLUR_BOOST = 2.5f
         private const val NAV_SPACE_FRACTION = 0.035f
-        private val CHROME_KEYS = setOf(DESKTOP_SEARCH_BAR, DOCK_SEARCH_BAR_ABOVE, DISABLE_DOCK, HIDE_GESTURE_PILL, HIDE_NAVIGATION_SPACE)
+        private val CHROME_KEYS = setOf(DESKTOP_SEARCH_BAR, DOCK_SEARCH_BAR_ABOVE, DOCK_SEARCH_PILL_ABOVE, DISABLE_DOCK, HIDE_GESTURE_PILL, HIDE_NAVIGATION_SPACE)
         private const val DOCK_FLOATING = "floating"
         private const val DOCK_ATTACHED = "attached"
         private const val CHROME_DURATION_MS = 500L
