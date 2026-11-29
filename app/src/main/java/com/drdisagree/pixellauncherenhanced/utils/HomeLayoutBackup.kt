@@ -14,6 +14,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_GRID_R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_SEARCH_BAR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_DOCK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_GRID_COLUMNS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_GRID_ROWS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_AT_A_GLANCE
@@ -420,6 +421,7 @@ object HomeLayoutBackup {
         DISABLE_DOCK,
         DESKTOP_SEARCH_BAR,
         DOCK_SEARCH_BAR_ABOVE,
+        DOCK_SEARCH_PILL_ABOVE,
         HIDE_AT_A_GLANCE,
         NO_DRAWER_MODE,
         NO_DRAWER_ARRANGEMENT,

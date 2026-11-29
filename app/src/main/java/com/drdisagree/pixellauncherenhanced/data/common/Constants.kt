@@ -81,6 +81,7 @@ object Constants {
     const val HIDE_AT_A_GLANCE = "xposed_hideataglance"
     const val DESKTOP_SEARCH_BAR = "xposed_desktopsearchbar"
     const val DOCK_SEARCH_BAR_ABOVE = "xposed_docksearchbarabove"
+    const val DOCK_SEARCH_PILL_ABOVE = "xposed_docksearchpillabove"
     const val DOCK_BOTTOM_SPACING = "xposed_dockbottomspacing"
     const val DOCK_TOP_SPACING = "xposed_docktopspacing"
     const val LAUNCHER_ICON_SIZE = "xposed_launchericonsize"

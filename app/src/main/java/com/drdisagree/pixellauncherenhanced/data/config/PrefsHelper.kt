@@ -10,6 +10,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_ICO
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_LONG_LABELS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HOME_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_COVER
@@ -163,6 +164,10 @@ object PrefsHelper {
             FOLDER_CUSTOM_COLOR_DARK -> getBoolean(HOME_THEMED_ICONS) && getBoolean(THEMED_ICON_CUSTOM_COLOR)
 
             DOCK_SEARCH_BAR_ABOVE -> !getBoolean(DESKTOP_SEARCH_BAR) && !getBoolean(DISABLE_DOCK)
+
+            DOCK_SEARCH_PILL_ABOVE -> !getBoolean(DISABLE_DOCK) &&
+                    !getBoolean(DOCK_SEARCH_BAR_ABOVE) &&
+                    getBoolean(DESKTOP_SEARCH_BAR)
 
             SMARTSPACE_BACKGROUND -> isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)
 

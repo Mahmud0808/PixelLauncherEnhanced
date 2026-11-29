@@ -24,6 +24,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_GRID_R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_SEARCH_BAR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_DOCK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_AT_A_GLANCE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
@@ -268,15 +269,19 @@ class LauncherPreviewView @JvmOverloads constructor(
         val rows = RPrefs.getSliderInt(DESKTOP_GRID_ROWS, 0).takeIf { it > 0 } ?: DEFAULT_ROWS
         val columns = RPrefs.getSliderInt(DESKTOP_GRID_COLUMNS, 0).takeIf { it > 0 } ?: DEFAULT_COLUMNS
         val dock = !RPrefs.getBoolean(DISABLE_DOCK, false)
+        val searchBarAbove = RPrefs.getBoolean(DOCK_SEARCH_BAR_ABOVE, false)
+        val searchHidden = RPrefs.getBoolean(DESKTOP_SEARCH_BAR, false)
+        val searchPill = dock && searchHidden && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false) && !searchBarAbove
 
         return LauncherPreviewLayout(
             rows = rows,
             columns = columns,
             dock = dock,
-            searchBar = dock && !RPrefs.getBoolean(DESKTOP_SEARCH_BAR, false),
-            searchAbove = RPrefs.getBoolean(DOCK_SEARCH_BAR_ABOVE, false),
+            searchBar = dock && !searchHidden,
+            searchAbove = searchBarAbove,
             glance = !RPrefs.getBoolean(HIDE_AT_A_GLANCE, false),
-            pageIndicator = !RPrefs.getBoolean(LAUNCHER_HIDE_PAGE_INDICATOR, false)
+            pageIndicator = !RPrefs.getBoolean(LAUNCHER_HIDE_PAGE_INDICATOR, false) && !searchPill,
+            searchPill = searchPill
         )
     }
 
@@ -353,7 +358,8 @@ class LauncherPreviewView @JvmOverloads constructor(
         }
 
         val bottomReserved = h * (0.05f + (if (layout.searchBar) 0.07f else 0f) +
-                (if (layout.dock) 0.1f else 0f) + (if (layout.pageIndicator) 0.04f else 0f))
+                (if (layout.dock) 0.1f else 0f) + (if (layout.pageIndicator) 0.04f else 0f) +
+                (if (layout.searchPill) 0.035f else 0f))
         val gridBottom = h - bottomReserved
         val cellWidth = contentWidth / layout.columns
         val cellHeight = (gridBottom - top) / layout.rows
@@ -391,6 +397,11 @@ class LauncherPreviewView @JvmOverloads constructor(
             cursor += h * 0.07f
         }
 
+        if (layout.searchPill) {
+            drawSearchPill(canvas, cursor, h, w)
+            cursor += h * 0.035f
+        }
+
         if (layout.dock) {
             val dockCell = contentWidth / layout.columns
             val dockSize = minOf(dockCell, h * 0.1f) * 0.62f
@@ -418,6 +429,35 @@ class LauncherPreviewView @JvmOverloads constructor(
         val inset = width * 0.5f * (1f - reveal)
         rect.set(left + inset, top + h * 0.012f, right - inset, top + h * 0.012f + searchHeight)
         canvas.drawRoundRect(rect, searchHeight, searchHeight, fillPaint)
+    }
+
+    private fun drawSearchPill(canvas: Canvas, top: Float, h: Float, w: Float) {
+        val pillHeight = h * 0.024f
+        val pillWidth = w * 0.22f
+        val left = (w - pillWidth) / 2f
+        val right = left + pillWidth
+        val pillTop = top + h * 0.005f
+        val pillBottom = pillTop + pillHeight
+        val corner = pillHeight / 2f
+
+        fillPaint.color = ColorUtils.setAlphaComponent(onWallpaper, (60 * reveal).toInt())
+        rect.set(left, pillTop, right, pillBottom)
+        canvas.drawRoundRect(rect, corner, corner, fillPaint)
+
+        val iconSize = pillHeight * 0.42f
+        val iconX = left + pillHeight * 0.6f
+        val iconY = pillTop + pillHeight / 2f
+        fillPaint.color = ColorUtils.setAlphaComponent(onWallpaper, (180 * reveal).toInt())
+        canvas.drawCircle(iconX, iconY, iconSize / 2f, fillPaint)
+
+        val textLineHeight = pillHeight * 0.22f
+        val textLeft = iconX + iconSize + pillHeight * 0.2f
+        val textRight = right - pillHeight * 0.5f
+        if (textRight > textLeft) {
+            fillPaint.color = ColorUtils.setAlphaComponent(onWallpaper, (140 * reveal).toInt())
+            rect.set(textLeft, iconY - textLineHeight / 2f, textRight, iconY + textLineHeight / 2f)
+            canvas.drawRoundRect(rect, textLineHeight, textLineHeight, fillPaint)
+        }
     }
 
     private fun isOccupied(row: Int, column: Int): Boolean {
