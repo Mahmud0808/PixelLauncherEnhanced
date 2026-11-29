@@ -136,8 +136,8 @@
     <string name="disable_recents_live_tile_title">禁用多任务栏中动态 tile</string>
     <string name="disable_recents_live_tile_desc">如果最近任务显示有问题则禁用动态 tile</string>
     <string name="hide_at_a_glance_title">隐藏咨询一览</string>
-    <string name="smartspace_background_title">At A Glance background</string>
-    <string name="smartspace_background_desc">Turn on high contrast background in At A Glance settings</string>
+    <string name="smartspace_background_title">速览背景</string>
+    <string name="smartspace_background_desc">在速览设置中开启高对比度背景</string>
     <string name="hide_at_a_glance_desc">主桌面隐藏资讯一览</string>
     <string name="hide_desktop_search_bar_title">隐藏桌面搜索栏</string>
     <string name="hide_desktop_search_bar_desc">隐藏桌面搜索栏</string>
@@ -234,7 +234,7 @@
     <string name="recents_disable_selection_title">禁用选择</string>
     <string name="recents_disable_selection_summary">隐藏选择按钮并关闭应用预览中的图像和文本选择</string>
     <string name="recents_meminfo_title">内存信息</string>
-    <string name="recents_style_title">Recents style</string>
+    <string name="recents_style_title">最近任务样式</string>
     <string name="recents_style_default">Default</string>
     <string name="recents_style_scale">Scale</string>
     <string name="recents_style_staple">Kami</string>
@@ -585,7 +585,7 @@
     <string name="glass_target_search_bar">搜索栏</string>
     <string name="glass_target_widgets">微件</string>
     <string name="glass_target_drawer_search">应用搜索栏</string>
-    <string name="glass_target_smartspace">At A Glance</string>
+    <string name="glass_target_smartspace">速览</string>
     <string name="icon_background_desc">仅适用于静态壁纸</string>
     <string name="panel_background_off">关闭</string>
     <string name="panel_background_frosted">磨砂玻璃</string>

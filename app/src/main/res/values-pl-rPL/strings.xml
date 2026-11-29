@@ -537,7 +537,7 @@
     <string name="folder_tap_first_app_desc">Przesuń w górę po folderze, aby go otworzyć</string>
     <string name="fragment_icon_swipes_title">Działania przesuwania ikon</string>
     <string name="icon_swipes_page_desc">Przesuń w górę lub w dół po ikonie aplikacji</string>
-    <string name="icon_swipes_none">Brak działań przeżywania</string>
+    <string name="icon_swipes_none">Brak działań przesuwania</string>
     <string name="folder_cover_title">Tryb okładki</string>
     <string name="folder_cover_desc">Pokaż ikonę pierwszej aplikacji w folderze</string>
     <string name="dashboard_dock_short">Pasek wyszukiwania i szkło</string>
