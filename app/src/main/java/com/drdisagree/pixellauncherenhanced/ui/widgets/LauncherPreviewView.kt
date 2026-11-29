@@ -271,7 +271,7 @@ class LauncherPreviewView @JvmOverloads constructor(
         val dock = !RPrefs.getBoolean(DISABLE_DOCK, false)
         val searchBarAbove = RPrefs.getBoolean(DOCK_SEARCH_BAR_ABOVE, false)
         val searchHidden = RPrefs.getBoolean(DESKTOP_SEARCH_BAR, false)
-        val searchPill = dock && searchHidden && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false) && !searchBarAbove
+        val searchPill = dock && searchHidden && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false)
 
         return LauncherPreviewLayout(
             rows = rows,

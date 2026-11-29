@@ -155,8 +155,8 @@
     <string name="dock_search_bar_above_title">Search bar above icons</string>
     <string name="dock_search_bar_above_desc">Show the dock search bar above the dock icons</string>
     <string name="dock_search_pill_above_title">Search pill above dock</string>
-    <string name="dock_search_pill_above_desc">Show a search pill above the dock that opens app drawer search</string>
-    <string name="search">Search</string>
+    <string name="dock_search_pill_above_desc">Show a search pill above the dock</string>
+    <string name="search_pill_label">Search</string>
     <string name="dock_top_spacing_title">Dock top spacing</string>
     <string name="dock_top_spacing_desc">Space above the dock</string>
     <string name="dock_bottom_spacing_title">Dock bottom spacing</string>
@@ -570,6 +570,7 @@
     <string name="dock_background_title">Dock background</string>
     <string name="widget_background_title">Widget background</string>
     <string name="search_bar_background_title">Search bar background</string>
+    <string name="search_pill_background_title">Search pill background</string>
     <string name="search_bar_blur_title">Search bar background blur</string>
     <string name="search_bar_tint_title">Search bar background tint</string>
     <string name="folder_background_title">Folder background</string>
@@ -597,6 +598,7 @@
     <string name="glass_target_folders">Folders</string>
     <string name="glass_target_dock">Dock</string>
     <string name="glass_target_search_bar">Search bar</string>
+    <string name="glass_target_search_pill">Search pill</string>
     <string name="glass_target_widgets">Widgets</string>
     <string name="glass_target_drawer_search">App search bar</string>
     <string name="glass_target_smartspace">At A Glance</string>

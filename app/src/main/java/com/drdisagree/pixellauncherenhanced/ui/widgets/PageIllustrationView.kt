@@ -37,6 +37,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGRO
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND_OPACITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_STYLE
@@ -129,12 +132,14 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
         val dockMode: String,
         val dockAttached: Boolean,
         val searchMode: String,
+        val pillMode: String,
         val folderColumns: Int,
         val folderRows: Int,
         val folderMode: String,
         val widgetMode: String,
         val dockGlass: Glass,
         val searchGlass: Glass,
+        val pillGlass: Glass,
         val widgetGlass: Glass,
         val folderGlass: Glass,
         val drawerColumns: Int,
@@ -250,12 +255,14 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
             dockMode = PanelBackground.supported(RPrefs.getString(DOCK_BACKGROUND, PanelBackground.OFF)),
             dockAttached = RPrefs.getString(DOCK_BLUR_STYLE, DOCK_FLOATING) == DOCK_ATTACHED,
             searchMode = PanelBackground.supported(RPrefs.getString(SEARCH_BAR_BACKGROUND, PanelBackground.OFF)),
+            pillMode = PanelBackground.supported(RPrefs.getString(SEARCH_PILL_BACKGROUND, PanelBackground.OFF)),
             folderColumns = RPrefs.getSliderInt(FOLDER_GRID_COLUMNS, 0).takeIf { it > 0 }?.coerceAtMost(6) ?: DEFAULT_FOLDER_COLUMNS,
             folderRows = RPrefs.getSliderInt(FOLDER_GRID_ROWS, 0).takeIf { it > 0 }?.coerceAtMost(6) ?: DEFAULT_FOLDER_ROWS,
             folderMode = PanelBackground.supported(RPrefs.getString(FOLDER_BACKGROUND, PanelBackground.OFF)),
             widgetMode = PanelBackground.supported(RPrefs.getString(WIDGET_BACKGROUND, PanelBackground.OFF)),
             dockGlass = Glass(RPrefs.getSliderInt(DOCK_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(DOCK_BLUR_TINT, DEFAULT_TINT)),
             searchGlass = Glass(RPrefs.getSliderInt(SEARCH_BAR_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(SEARCH_BAR_BLUR_TINT, DEFAULT_TINT)),
+            pillGlass = Glass(RPrefs.getSliderInt(SEARCH_PILL_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(SEARCH_PILL_BLUR_TINT, DEFAULT_TINT)),
             widgetGlass = Glass(RPrefs.getSliderInt(WIDGET_BLUR_RADIUS, DEFAULT_BLUR), RPrefs.getSliderInt(WIDGET_BLUR_TINT, DEFAULT_TINT)),
             folderGlass = Glass(RPrefs.getSliderInt(FOLDER_BACKGROUND_BLUR, DEFAULT_BLUR), RPrefs.getSliderInt(FOLDER_BACKGROUND_OPACITY, DEFAULT_TINT)),
             drawerColumns = RPrefs.getSliderInt(APP_DRAWER_GRID_COLUMNS, 0).takeIf { it > 0 }?.coerceAtMost(8) ?: columns,
@@ -962,14 +969,7 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
         val pillW = screen.width() * 0.22f
         val pillCy = dockTop - pillH * 0.75f
         rect.set(screen.centerX() - pillW / 2, pillCy - pillH / 2, screen.centerX() + pillW / 2, pillCy + pillH / 2)
-        val radius = pillH / 2
-        val mode = dockMode()
-        if (mode != PanelBackground.OFF) {
-            drawPanel(canvas, rect, radius, mode, native = false, glass = active.dockGlass)
-        } else {
-            fill.color = withAlpha(surfaceHighest, 0.85f)
-            canvas.drawRoundRect(rect, radius, radius, fill)
-        }
+        drawPanel(canvas, rect, pillH / 2, active.pillMode, native = true, glass = active.pillGlass)
 
         val iconSize = pillH * 0.45f
         val iconX = rect.left + pillH * 0.65f
@@ -1284,7 +1284,7 @@ class PageIllustrationView(context: Context, private val scene: Scene) : View(co
 
     private fun searchAbove() = RPrefs.getBoolean(DOCK_SEARCH_BAR_ABOVE, false)
 
-    private fun searchPillAbove() = !dockHidden() && searchHidden() && !searchAbove() && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false)
+    private fun searchPillAbove() = !dockHidden() && searchHidden() && RPrefs.getBoolean(DOCK_SEARCH_PILL_ABOVE, false)
 
     private fun color(attr: Int) = MaterialColors.getColor(context, attr, Color.GRAY)
 

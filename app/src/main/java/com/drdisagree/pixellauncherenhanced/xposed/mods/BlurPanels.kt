@@ -54,6 +54,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMARTSPACE_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMARTSPACE_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMARTSPACE_BLUR_TINT
@@ -115,6 +118,12 @@ class BlurPanels(context: Context) : ModPack(context) {
     private var searchBlurTint = 0
     private var searchLiquid = false
     private var searchGlass = false
+    private var pillGlass = false
+    private var pillLiquid = false
+    private var pillBlurRadius = 0
+    private var pillBlurTint = 0
+    private var pillStyle = GlassStyle.DEFAULT
+    private val pillAnchor = RectF()
     private var drawerSearchGlass = false
     private var drawerSearchLiquid = false
     private var drawerSearchBlurRadius = 0
@@ -185,6 +194,12 @@ class BlurPanels(context: Context) : ModPack(context) {
             searchLiquid = searchBackground == BACKGROUND_LIQUID
             searchStyle = GlassTarget.SEARCH_BAR.readStyle(this::getSliderInt, this::getInt)
             searchGlass = searchEnabled
+            val pillBackground = PanelBackground.supported(getString(SEARCH_PILL_BACKGROUND, BACKGROUND_OFF))
+            pillGlass = pillBackground != BACKGROUND_OFF
+            pillLiquid = pillBackground == BACKGROUND_LIQUID
+            pillStyle = GlassTarget.SEARCH_PILL.readStyle(this::getSliderInt, this::getInt)
+            pillBlurRadius = getSliderInt(SEARCH_PILL_BLUR_RADIUS, DEFAULT_BLUR)
+            pillBlurTint = getSliderInt(SEARCH_PILL_BLUR_TINT, DEFAULT_TINT)
             val drawerSearchBackground = PanelBackground.supported(getString(DRAWER_SEARCH_BACKGROUND, BACKGROUND_OFF))
             drawerSearchGlass = drawerSearchBackground != BACKGROUND_OFF
             drawerSearchLiquid = drawerSearchBackground == BACKGROUND_LIQUID
@@ -214,6 +229,9 @@ class BlurPanels(context: Context) : ModPack(context) {
             WIDGET_BLUR_TINT,
             SEARCH_BAR_BLUR_RADIUS,
             SEARCH_BAR_BLUR_TINT,
+            SEARCH_PILL_BACKGROUND,
+            SEARCH_PILL_BLUR_RADIUS,
+            SEARCH_PILL_BLUR_TINT,
             DRAWER_SEARCH_BACKGROUND,
             DRAWER_SEARCH_BLUR_RADIUS,
             DRAWER_SEARCH_BLUR_TINT,
@@ -511,6 +529,53 @@ class BlurPanels(context: Context) : ModPack(context) {
         } finally {
             installingSearchPanel = false
         }
+    }
+
+    private fun View.installSearchPillPanel() {
+        val original = background ?: return
+        if (original.hasBlurPanel()) return
+        hosts.add(this)
+
+        background = BlurPanelDrawable(original, onShown = { panel().refreshSoon() }) { canvas ->
+            original.alpha = if (pillGlass) 0 else 255
+            if (!pillGlass || width <= 0 || height <= 0) return@BlurPanelDrawable
+
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            val corner = rect.height() / 2f
+            if (WallpaperGlass.draw(
+                    host = this,
+                    canvas = canvas,
+                    rect = rect,
+                    corner = corner,
+                    bottomCorner = corner,
+                    blurRadius = pillBlurRadius.dp(this),
+                    tintColor = tint(pillBlurTint),
+                    liquid = pillLiquid,
+                    style = pillStyle
+                )
+            ) return@BlurPanelDrawable
+
+            panel().draw(
+                canvas = canvas,
+                rect = rect,
+                cornerRadius = corner,
+                blurRadius = pillBlurRadius.dp(this),
+                tintColor = tint(pillBlurTint),
+                outline = pillStyle.takeUnless { pillLiquid }
+            )
+        }
+    }
+
+    private fun ViewGroup.dockVisualTop(): Float? {
+        if (dockPanelOn && dockBounds(pillAnchor)) return pillAnchor.top
+        val qsb = getFieldSilently("mQsb") as? View
+        var top = Float.MAX_VALUE
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child === qsb || child.visibility != View.VISIBLE || child.height == 0) continue
+            top = minOf(top, child.top + child.translationY)
+        }
+        return top.takeIf { it != Float.MAX_VALUE }
     }
 
     private fun View.installDrawerSearchPanel() {
@@ -1697,6 +1762,17 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         fun dockBackdropTint(view: View): Int = instance?.get()?.run { view.dockBackdropTint() } ?: 0
 
+        fun installSearchPill(view: View) {
+            instance?.get()?.run { view.installSearchPillPanel() }
+        }
+
+        fun dockVisualTop(hotseat: ViewGroup): Float? = instance?.get()?.run { hotseat.dockVisualTop() }
+
+        fun hotseatVisibility(hotseat: ViewGroup): Float = instance?.get()?.run {
+            val cover = (hotseat.parent as? ViewGroup)?.let { drawerCover(it) } ?: 0f
+            hotseat.visibleAlpha() * (1f - cover)
+        } ?: hotseat.alpha
+
         private const val BLUR_PANEL = "pleBlurPanel"
         private const val PANEL_TARGET = "plePanelTarget"
         private const val WIDGET_SHADOWS = "pleWidgetShadows"
@@ -1737,6 +1813,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             GlassTarget.DOCK,
             GlassTarget.WIDGETS,
             GlassTarget.SEARCH_BAR,
+            GlassTarget.SEARCH_PILL,
             GlassTarget.DRAWER_SEARCH,
             GlassTarget.SMARTSPACE
         ).flatMap { it.styleKeys }

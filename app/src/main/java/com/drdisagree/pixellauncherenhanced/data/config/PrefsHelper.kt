@@ -74,6 +74,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BACKGRO
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_CLEAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.XPOSED_HOOK_CHECK
@@ -119,6 +122,7 @@ object PrefsHelper {
                 true to WIDGET_BACKGROUND,
                 !getBoolean(DISABLE_DOCK) to DOCK_BACKGROUND,
                 true to SEARCH_BAR_BACKGROUND,
+                searchPillShown() to SEARCH_PILL_BACKGROUND,
                 true to DRAWER_SEARCH_BACKGROUND,
                 (isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)) to SMARTSPACE_BACKGROUND
             ).any { (shown, pref) -> shown && PanelBackground.supported(getString(pref)) != PanelBackground.OFF }
@@ -165,9 +169,13 @@ object PrefsHelper {
 
             DOCK_SEARCH_BAR_ABOVE -> !getBoolean(DESKTOP_SEARCH_BAR) && !getBoolean(DISABLE_DOCK)
 
-            DOCK_SEARCH_PILL_ABOVE -> !getBoolean(DISABLE_DOCK) &&
-                    !getBoolean(DOCK_SEARCH_BAR_ABOVE) &&
-                    getBoolean(DESKTOP_SEARCH_BAR)
+            DOCK_SEARCH_PILL_ABOVE -> !getBoolean(DISABLE_DOCK) && getBoolean(DESKTOP_SEARCH_BAR)
+
+            SEARCH_PILL_BACKGROUND -> searchPillShown()
+
+            SEARCH_PILL_BLUR_RADIUS,
+            SEARCH_PILL_BLUR_TINT -> searchPillShown() &&
+                    PanelBackground.supported(getString(SEARCH_PILL_BACKGROUND)) != PanelBackground.OFF
 
             SMARTSPACE_BACKGROUND -> isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)
 
@@ -217,6 +225,9 @@ object PrefsHelper {
             else -> true
         }
     }
+
+    private fun searchPillShown(): Boolean =
+        !getBoolean(DISABLE_DOCK) && getBoolean(DESKTOP_SEARCH_BAR) && getBoolean(DOCK_SEARCH_PILL_ABOVE)
 
     fun selectedGlassTarget(): GlassTarget = GlassTarget.forId(getString(GLASS_EDITOR_TARGET)) ?: GlassTarget.ICONS
 
