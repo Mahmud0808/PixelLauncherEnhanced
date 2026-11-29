@@ -65,6 +65,9 @@ object PrefsSnapshot {
     fun boolean(prefs: JSONObject, key: String): Boolean? =
         prefs.optJSONObject(key)?.takeIf { it.optString(KEY_TYPE) == TYPE_BOOLEAN }?.optBoolean(KEY_VALUE)
 
+    fun string(prefs: JSONObject, key: String): String? =
+        prefs.optJSONObject(key)?.takeIf { it.optString(KEY_TYPE) == TYPE_STRING }?.optString(KEY_VALUE)
+
     private const val KEY_TYPE = "type"
     private const val KEY_VALUE = "value"
 

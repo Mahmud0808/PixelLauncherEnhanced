@@ -26,6 +26,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.NO_DRAWER_FIRS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.NO_DRAWER_MODE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.PIXEL_LAUNCHER_PACKAGE
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
+import com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
 import com.drdisagree.pixellauncherenhanced.utils.AppUtils.isLauncher3
 import com.drdisagree.pixellauncherenhanced.utils.AppUtils.isPixelLauncher
 import com.drdisagree.pixellauncherenhanced.utils.LauncherUtils.resetBootloopProtectorForPackage
@@ -119,8 +120,9 @@ object HomeLayoutBackup {
             val metadata = extractBackup(bytes, staged)
             val dbName = currentDbName(launcher)
             val backupDbName = metadata.getString(KEY_DB_NAME)
+            val layoutPrefs = metadata.optJSONObject(KEY_LAYOUT_PREFS)
 
-            if (backupDbName != dbName) {
+            if (backupDbName != dbName && !layoutPrefs.hasCustomGrid()) {
                 throw BackupException(
                     R.string.home_layout_grid_mismatch,
                     gridLabel(backupDbName),
@@ -135,7 +137,6 @@ object HomeLayoutBackup {
                 )
             }
 
-            val layoutPrefs = metadata.optJSONObject(KEY_LAYOUT_PREFS)
             val noDrawerMode = if (layoutPrefs != null) {
                 PrefsSnapshot.boolean(layoutPrefs, NO_DRAWER_MODE) == true
             } else {
@@ -374,6 +375,14 @@ object HomeLayoutBackup {
         return File(context.cacheDir, "home_layout").apply {
             deleteRecursively()
             mkdirs()
+        }
+    }
+
+    private fun JSONObject?.hasCustomGrid(): Boolean {
+        if (this == null) return false
+        return listOf(DESKTOP_GRID_COLUMNS, DESKTOP_GRID_ROWS).any { key ->
+            val value = PrefsSnapshot.string(this, key) ?: return@any false
+            runCatching { SliderPreference.getValues(value).firstOrNull() }.getOrNull()?.let { it > 0f } == true
         }
     }
 
