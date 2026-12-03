@@ -35,6 +35,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
 import android.widget.AdapterView
+import android.widget.AnalogClock
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -156,6 +157,7 @@ class BlurPanels(context: Context) : ModPack(context) {
     private val frameBounds = RectF()
     private val sourceBounds = RectF()
     private val imageRect = RectF()
+    private val contentRect = RectF()
     private var dockPanelOn = false
     private var wallpaperIsLight: Boolean? = null
     private var wallpaperListenerRegistered = false
@@ -252,7 +254,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                     host.post {
                         if (host is ViewGroup && host.isWidgetHost() && !host.isSkippedSearchBar()) {
                             if (host.panelClear()) {
-                                host.clearLargeBackgrounds(host.width * host.height)
+                                host.clearLargeBackgrounds(host.contentArea())
                             } else {
                                 host.restoreClearedBackgrounds()
                             }
@@ -437,7 +439,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 val widget = param.thisObject as? ViewGroup ?: return@runAfter
                 if (!widget.isWidgetHost() || widget.isSkippedSearchBar()) return@runAfter
                 if (!widget.panelClear()) return@runAfter
-                widget.post { widget.clearLargeBackgrounds(widget.width * widget.height) }
+                widget.post { widget.clearLargeBackgrounds(widget.contentArea()) }
             }
 
         widgetHostClass
@@ -465,7 +467,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         }
         if (!panelClear()) return
 
-        clearLargeBackgrounds(width * height)
+        clearLargeBackgrounds(contentArea())
     }
 
     private fun View.isWidgetHost(): Boolean =
@@ -945,7 +947,8 @@ class BlurPanels(context: Context) : ModPack(context) {
     }
 
     private fun View.shapeMask(): Drawable? {
-        val source = (this as? ImageView)?.drawable?.takeIf { it.isPlainShape() || isShapeImage() }
+        val source = clockDial()
+            ?: (this as? ImageView)?.drawable?.takeIf { it.isPlainShape() || isShapeImage() }
             ?: background?.takeIf { it.isPlainShape() }
             ?: return null
         if (source.isRoundedRect()) return null
@@ -988,7 +991,14 @@ class BlurPanels(context: Context) : ModPack(context) {
 
     private fun drawMask(canvas: Canvas, target: View, mask: Drawable) {
         val save = canvas.save()
-        if (target is ImageView) {
+        val dial = target.clockDial()
+        if (dial != null) {
+            val scale = target.dialScale(dial)
+            target.dialRect(dial, imageRect)
+            canvas.translate(rect.left - imageRect.left, rect.top - imageRect.top)
+            canvas.scale(scale, scale, target.width / 2f, target.height / 2f)
+            mask.bounds = dial.bounds
+        } else if (target is ImageView) {
             canvas.translate(rect.left + target.paddingLeft, rect.top + target.paddingTop)
             canvas.concat(target.imageMatrix)
             target.drawable?.bounds?.let { mask.bounds = it }
@@ -1002,7 +1012,13 @@ class BlurPanels(context: Context) : ModPack(context) {
 
     private fun View.setShapeShown(shown: Boolean) {
         val alpha = if (shown) 255 else 0
-        if (this is ImageView && (isShapeImage() || drawable?.isPlainShape() == true)) {
+        val dial = clockDial()
+        if (dial != null) {
+            if (dial.alpha != alpha) {
+                dial.mutate().alpha = alpha
+                invalidate()
+            }
+        } else if (this is ImageView && (isShapeImage() || drawable?.isPlainShape() == true)) {
             if (imageAlpha != alpha) imageAlpha = alpha
         } else {
             background?.takeIf { it.alpha != alpha }?.let { background = it.mutate().apply { this.alpha = alpha } }
@@ -1101,14 +1117,14 @@ class BlurPanels(context: Context) : ModPack(context) {
         shadows: MutableList<WidgetShadow>
     ) {
         val mask = target.shapeMask()
-        if (!targetBounds(target, rect, narrow = mask == null)) return
+        if (!targetBounds(target, rect, narrow = mask == null || target is AnalogClock)) return
 
         val shape = target.panelShape()
         val ownRadius = shape?.cornerRadius?.takeIf { it > 0f }
         val cornerRadius = ownRadius ?: widgetCornerRadius()
         val corner = minOf(cornerRadius, minOf(rect.width(), rect.height()) / 2f)
         val cornerRadii = shape?.perCornerRadii(rect)
-            ?: if (ownRadius == null) frameRadii(rect, corner) else null
+            ?: if (ownRadius == null) frameRadii(rect, corner) ?: target.joinedRadii(corner) else null
 
         val layer = if (mask != null) canvas.saveLayer(rect, null) else -1
 
@@ -1186,6 +1202,32 @@ class BlurPanels(context: Context) : ModPack(context) {
         panelRadii.fill(if (top && right) corner else 0f, 2, 4)
         panelRadii.fill(if (right && bottom) corner else 0f, 4, 6)
         panelRadii.fill(if (bottom && left) corner else 0f, 6, 8)
+        return panelRadii
+    }
+
+    private fun View.joinedRadii(corner: Float): FloatArray? {
+        val group = parent as? ViewGroup ?: return null
+        var joinedLeft = false
+        var joinedTop = false
+        var joinedRight = false
+        var joinedBottom = false
+        for (i in 0 until group.childCount) {
+            val other = group.getChildAt(i)
+            if (other === this || other.visibility != View.VISIBLE || other.width == 0 || other.height == 0) continue
+            if (other !is ImageView && !other.hasPanel()) continue
+            val rows = other.top < bottom && other.bottom > top
+            val columns = other.left < right && other.right > left
+            if (rows && abs(other.right - left) <= FRAME_EDGE_SLACK) joinedLeft = true
+            if (rows && abs(other.left - right) <= FRAME_EDGE_SLACK) joinedRight = true
+            if (columns && abs(other.bottom - top) <= FRAME_EDGE_SLACK) joinedTop = true
+            if (columns && abs(other.top - bottom) <= FRAME_EDGE_SLACK) joinedBottom = true
+        }
+        if (!joinedLeft && !joinedTop && !joinedRight && !joinedBottom) return null
+
+        panelRadii.fill(if (joinedLeft || joinedTop) 0f else corner, 0, 2)
+        panelRadii.fill(if (joinedTop || joinedRight) 0f else corner, 2, 4)
+        panelRadii.fill(if (joinedRight || joinedBottom) 0f else corner, 4, 6)
+        panelRadii.fill(if (joinedBottom || joinedLeft) 0f else corner, 6, 8)
         return panelRadii
     }
 
@@ -1598,6 +1640,7 @@ class BlurPanels(context: Context) : ModPack(context) {
 
     private fun View.hasPanel(): Boolean {
         if (getExtraFieldSilently(CLEARED) == true) return true
+        if (clockDial() != null) return true
         if (isShapeImage()) return true
         if (background?.isFilled() == true) return true
         return this is ImageView && imageAlpha != 0 &&
@@ -1640,6 +1683,22 @@ class BlurPanels(context: Context) : ModPack(context) {
 
     private fun View.area(): Int = width * height
 
+    private fun ViewGroup.contentArea(): Int {
+        contentRect.setEmpty()
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility != View.VISIBLE || child.width == 0 || child.height == 0) continue
+            contentRect.union(
+                child.left + child.translationX,
+                child.top + child.translationY,
+                child.right + child.translationX,
+                child.bottom + child.translationY
+            )
+        }
+        if (!contentRect.intersect(0f, 0f, width.toFloat(), height.toFloat())) return width * height
+        return (contentRect.width() * contentRect.height()).toInt()
+    }
+
     private fun ViewGroup.withoutStacked(sections: List<View>): List<View> {
         if (sections.size < 2) return sections
         val bounds = sections.map { target -> RectF().also { targetBounds(target, it) } }
@@ -1657,7 +1716,7 @@ class BlurPanels(context: Context) : ModPack(context) {
     }
 
     private fun ViewGroup.sectionPanels(): List<View> {
-        val hostArea = width * height
+        val hostArea = contentArea()
         if (hostArea <= 0) return emptyList()
 
         fun visit(group: ViewGroup): List<View>? {
@@ -1677,7 +1736,7 @@ class BlurPanels(context: Context) : ModPack(context) {
     }
 
     private fun ViewGroup.findPanelTarget(): View? {
-        val hostArea = width * height
+        val hostArea = contentArea()
         if (hostArea <= 0) return null
 
         var best: View? = null
@@ -1718,7 +1777,36 @@ class BlurPanels(context: Context) : ModPack(context) {
         return !out.isEmpty
     }
 
+    private fun View.clockDial(): Drawable? {
+        if (this !is AnalogClock) return null
+        val dial = getFieldSilently("mDial") as? Drawable ?: return null
+        if (dial.intrinsicWidth <= 0 || dial.intrinsicHeight <= 0) return null
+        var source: Drawable? = dial
+        while (source is DrawableWrapper) source = source.drawable
+        return dial.takeIf { source is VectorDrawable || (dial.isPlainShape() && dial.isFilled()) }
+    }
+
+    private fun View.dialScale(dial: Drawable): Float {
+        val scale = minOf(width.toFloat() / dial.intrinsicWidth, height.toFloat() / dial.intrinsicHeight)
+        return scale.coerceAtMost(1f)
+    }
+
+    private fun View.dialRect(dial: Drawable, out: RectF) {
+        val scale = dialScale(dial)
+        val centerX = width / 2f
+        val centerY = height / 2f
+        val halfWidth = dial.intrinsicWidth * scale / 2f
+        val halfHeight = dial.intrinsicHeight * scale / 2f
+        out.set(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight)
+    }
+
     private fun View.narrowToImage(out: RectF) {
+        clockDial()?.let { dial ->
+            dialRect(dial, imageRect)
+            imageRect.offset(out.left, out.top)
+            if (!imageRect.isEmpty) out.intersect(imageRect)
+            return
+        }
         val image = (this as? ImageView)?.drawable ?: return
         if (image.intrinsicWidth <= 0 || image.intrinsicHeight <= 0) return
 

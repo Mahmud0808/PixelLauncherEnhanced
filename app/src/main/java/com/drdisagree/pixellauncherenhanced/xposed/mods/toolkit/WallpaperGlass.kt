@@ -70,6 +70,7 @@ object WallpaperGlass {
     private const val SQRT_HALF = 0.70710677f
     private const val MASK_BLUR = 0.3f
     private const val MASK_RAMP = 1.7f
+    private const val MASK_EDGE_MAX_DP = 4f
     private const val SHADOW_BLUR_DP = 4f
     private const val SHADOW_SIZE_RATIO = 0.08f
     private const val SHADOW_DX_RATIO = 0.25f
@@ -825,8 +826,9 @@ object WallpaperGlass {
             GlassShader.applyStyle(shader, localRect.width(), localRect.height(), style)
             GlassShader.setDim(shader, backdropDim(host, dimColor))
             val edge = GlassShader.edgeWidth(localRect.width(), localRect.height(), style)
+            val maskEdge = min(edge, MASK_EDGE_MAX_DP * host.resources.displayMetrics.density)
             val mask = shapePath?.let { path -> shapeMask(path, localRect, edge) { it.drawPath(path, maskPaint) } }
-                ?: maskDrawer?.let { shapeMask(maskKey ?: it, localRect, edge, it) }
+                ?: maskDrawer?.let { shapeMask(maskKey ?: it, localRect, maskEdge, it) }
             if (mask != null) {
                 shader.setInputShader("mask", mask.shader)
                 shader.setFloatUniform("useMask", 1f)
