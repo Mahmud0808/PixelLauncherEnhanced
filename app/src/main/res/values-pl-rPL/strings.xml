@@ -143,6 +143,9 @@
     <string name="hide_desktop_search_bar_desc">Ukryj pasek wyszukiwania z dolnego panelu na ekranie głównym</string>
     <string name="dock_search_bar_above_title">Pasek wyszukiwania nad ikonami</string>
     <string name="dock_search_bar_above_desc">Wyświetl pasek wyszukiwania w dolnym panelu nad ikonami dolnego panelu</string>
+    <string name="dock_search_pill_above_title">Pasek wyszukiwania nad dolnym panelem</string>
+    <string name="dock_search_pill_above_desc">Pokaż panel wyszukiwania nad dolnym panelem</string>
+    <string name="search_pill_label">Wyszukaj</string>
     <string name="dock_top_spacing_title">Górny odstęp dolnego panelu</string>
     <string name="dock_top_spacing_desc">Przestrzeń nad dolnym panelem</string>
     <string name="dock_bottom_spacing_title">Odstęp pod dolnym panelem</string>
@@ -198,7 +201,7 @@
     <string name="home_layout_failed">Nie udało się uzyskać dostępu do układu launchera</string>
     <string name="home_layout_no_launcher">Nie znaleziono obsługiwanego launchera</string>
     <string name="home_layout_invalid_file">Nieprawidłowa kopia układu ekranu głównego</string>
-    <string name="home_layout_grid_mismatch">Ta kopia wykorzystuje siatkę %1$s. Zmień siatkę launchera z %2$s na %1$s i spróbuj ponownie.</string>
+    <string name="home_layout_grid_mismatch">Ta kopia używa siatki aplikacji %1$s.\nZmień siatkę aplikacji z %2$s na %1$s w ustawieniach launchera, a nie w PLEnhanced, i spróbuj ponownie.</string>
     <string name="home_layout_newer_launcher">Ta kopia została utworzona przy użyciu nowszej wersji launchera</string>
     <string name="developer_options_title">Opcje programisty</string>
     <string name="developer_options_desc">Włącz ukryte opcje programisty</string>
@@ -555,6 +558,7 @@
     <string name="dock_background_title">Tło dolnego panelu</string>
     <string name="widget_background_title">Tło widżetu</string>
     <string name="search_bar_background_title">Tło paska wyszukiwania</string>
+    <string name="search_pill_background_title">Tło paska wyszukiwania</string>
     <string name="search_bar_blur_title">Rozmycie tła paska wyszukiwania</string>
     <string name="search_bar_tint_title">Odcień tła paska wyszukiwania</string>
     <string name="folder_background_title">Tło folderu</string>
@@ -582,6 +586,7 @@
     <string name="glass_target_folders">Foldery</string>
     <string name="glass_target_dock">Dolny panel</string>
     <string name="glass_target_search_bar">Pasek wyszukiwania</string>
+    <string name="glass_target_search_pill">Pasek wyszukiwania</string>
     <string name="glass_target_widgets">Widżety</string>
     <string name="glass_target_drawer_search">Pasek wyszukiwania aplikacji</string>
     <string name="glass_target_smartspace">Szybki podgląd</string>
