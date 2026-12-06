@@ -143,6 +143,9 @@
     <string name="hide_desktop_search_bar_desc">從 Dock 中隱藏搜尋欄</string>
     <string name="dock_search_bar_above_title">Search bar above icons</string>
     <string name="dock_search_bar_above_desc">Show the dock search bar above the dock icons</string>
+    <string name="dock_search_pill_above_title">Search pill above dock</string>
+    <string name="dock_search_pill_above_desc">Show a search pill above the dock</string>
+    <string name="search_pill_label">Search</string>
     <string name="dock_top_spacing_title">Dock top spacing</string>
     <string name="dock_top_spacing_desc">Space above the dock</string>
     <string name="dock_bottom_spacing_title">Dock bottom spacing</string>
@@ -198,7 +201,7 @@
     <string name="home_layout_failed">Couldn\'t access the launcher layout</string>
     <string name="home_layout_no_launcher">No supported launcher found</string>
     <string name="home_layout_invalid_file">Not a valid home screen layout backup</string>
-    <string name="home_layout_grid_mismatch">This backup uses a %1$s grid. Change the launcher grid from %2$s to %1$s and try again.</string>
+    <string name="home_layout_grid_mismatch">This backup uses the %1$s app grid. Change the app grid from %2$s to %1$s in your launcher settings, not in PLEnhanced, and try again.</string>
     <string name="home_layout_newer_launcher">This backup was made with a newer launcher version</string>
     <string name="developer_options_title">開發人員選項</string>
     <string name="developer_options_desc">啟用已隱藏的開發人員選項</string>
@@ -555,6 +558,7 @@
     <string name="dock_background_title">Dock background</string>
     <string name="widget_background_title">Widget background</string>
     <string name="search_bar_background_title">Search bar background</string>
+    <string name="search_pill_background_title">Search pill background</string>
     <string name="search_bar_blur_title">Search bar background blur</string>
     <string name="search_bar_tint_title">Search bar background tint</string>
     <string name="folder_background_title">Folder background</string>
@@ -582,6 +586,7 @@
     <string name="glass_target_folders">Folders</string>
     <string name="glass_target_dock">Dock</string>
     <string name="glass_target_search_bar">Search bar</string>
+    <string name="glass_target_search_pill">Search pill</string>
     <string name="glass_target_widgets">Widgets</string>
     <string name="glass_target_drawer_search">App search bar</string>
     <string name="glass_target_smartspace">At A Glance</string>

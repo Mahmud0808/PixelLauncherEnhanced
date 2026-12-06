@@ -143,6 +143,9 @@
     <string name="hide_desktop_search_bar_desc">隐藏桌面搜索栏</string>
     <string name="dock_search_bar_above_title">应用图标上方的搜索栏</string>
     <string name="dock_search_bar_above_desc">在 Dock 栏的应用图标上方显示 Dock 搜索栏</string>
+    <string name="dock_search_pill_above_title">Search pill above dock</string>
+    <string name="dock_search_pill_above_desc">Show a search pill above the dock</string>
+    <string name="search_pill_label">Search</string>
     <string name="dock_top_spacing_title">Dock 顶部间距</string>
     <string name="dock_top_spacing_desc">Dock 上方的空间</string>
     <string name="dock_bottom_spacing_title">Dock 底部间距</string>
@@ -198,7 +201,7 @@
     <string name="home_layout_failed">无法访问桌面布局</string>
     <string name="home_layout_no_launcher">未找到支持的桌面</string>
     <string name="home_layout_invalid_file">不是有效的主屏幕布局备份</string>
-    <string name="home_layout_grid_mismatch">此备份使用 %1$s 网格。请将启动器网格从 %2$s 更改为 %1$s，然后重试。</string>
+    <string name="home_layout_grid_mismatch">This backup uses the %1$s app grid. Change the app grid from %2$s to %1$s in your launcher settings, not in PLEnhanced, and try again.</string>
     <string name="home_layout_newer_launcher">此备份使用较新的启动器版本创建</string>
     <string name="developer_options_title">开发者选项</string>
     <string name="developer_options_desc">启用隐藏的开发者选项</string>
@@ -556,6 +559,7 @@
     <string name="dock_background_title">Dock 背景</string>
     <string name="widget_background_title">微件背景</string>
     <string name="search_bar_background_title">搜索栏背景</string>
+    <string name="search_pill_background_title">Search pill background</string>
     <string name="search_bar_blur_title">搜索栏背景模糊</string>
     <string name="search_bar_tint_title">搜索栏背景色调</string>
     <string name="folder_background_title">文件夹背景</string>
@@ -583,6 +587,7 @@
     <string name="glass_target_folders">文件夹</string>
     <string name="glass_target_dock">Dock</string>
     <string name="glass_target_search_bar">搜索栏</string>
+    <string name="glass_target_search_pill">Search pill</string>
     <string name="glass_target_widgets">微件</string>
     <string name="glass_target_drawer_search">应用搜索栏</string>
     <string name="glass_target_smartspace">速览</string>
