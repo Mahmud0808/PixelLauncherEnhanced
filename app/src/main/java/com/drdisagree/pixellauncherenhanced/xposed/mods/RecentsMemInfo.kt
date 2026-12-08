@@ -64,7 +64,7 @@ class RecentsMemInfo(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
-        val overviewActionsViewClass = findClass("com.android.quickstep.views.OverviewActionsView")
+        val overviewActionsViewClass = findClass("com.android.quickstep.views.OverviewActionsView", "com.android.quickstep.recents.views.OverviewActionsView")
 
         overviewActionsViewClass
             .hookMethod("onFinishInflate")

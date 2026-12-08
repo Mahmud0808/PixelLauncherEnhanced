@@ -619,7 +619,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 if (folderBlurAnimator?.isRunning != true) clearFolderBlur()
             }
 
-        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView")
+        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView")
 
         recentsViewClass
             .hookMethod("onGestureAnimationEnd")

@@ -71,7 +71,7 @@ class ClearAllButton(context: Context) : ModPack(context) {
     @Suppress("DEPRECATION")
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
-        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView")
+        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView")
         val overviewModalTaskStateClass =
             findClass("com.android.launcher3.uioverrides.states.OverviewModalTaskState")
         val backgroundAppStateClass =
@@ -80,7 +80,7 @@ class ClearAllButton(context: Context) : ModPack(context) {
             findClass("com.android.launcher3.uioverrides.states.OverviewState")
         val featureFlagsClass = findClass("com.android.launcher3.config.FeatureFlags", suppressError = true)
         val recentsStateClass = findClass("com.android.quickstep.fallback.RecentsState")
-        val overviewActionsViewClass = findClass("com.android.quickstep.views.OverviewActionsView")
+        val overviewActionsViewClass = findClass("com.android.quickstep.views.OverviewActionsView", "com.android.quickstep.recents.views.OverviewActionsView")
         val dismissAllTasksMethod: Method =
             Reflection.findMethodBestMatch(recentsViewClass!!, "dismissAllTasks", View::class.java)
 

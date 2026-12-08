@@ -361,7 +361,7 @@ class AppShortcuts(context: Context) : ModPack(context) {
     private fun dismissTaskView(taskView: View?) {
         val recentsView = taskView?.parent ?: return
         val recentsViewClass =
-            findClass("com.android.quickstep.views.RecentsView", suppressError = true) ?: return
+            findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView", suppressError = true) ?: return
         if (!recentsViewClass.isInstance(recentsView)) return
 
         runCatching { recentsView.callMethod("dismissTaskView", taskView, true) }

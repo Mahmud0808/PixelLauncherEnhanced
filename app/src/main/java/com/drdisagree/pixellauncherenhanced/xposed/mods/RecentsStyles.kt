@@ -103,8 +103,8 @@ class RecentsStyles(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
-        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView") ?: return
-        val taskView = findClass("com.android.quickstep.views.TaskView") ?: return
+        val recentsViewClass = findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView") ?: return
+        val taskView = findClass("com.android.quickstep.views.TaskView", "com.android.quickstep.recents.views.TaskView") ?: return
         taskViewClass = taskView
         finishTakesPip = recentsViewClass.declaredMethods.any {
             it.name == "finishRecentsAnimation" && it.parameterCount == 3
@@ -496,6 +496,10 @@ class RecentsStyles(context: Context) : ModPack(context) {
             "com.android.quickstep.views.RecentsDismissUtils" to "buildDismissReflowSpringAnimationChain",
             "com.android.quickstep.views.RecentsView" to "onTouchEvent",
             "com.android.quickstep.views.RecentsView" to "getHighestVisibleTaskView",
+            "com.android.quickstep.recents.views.RecentsDismissUtils" to "dismissAllTasks",
+            "com.android.quickstep.recents.views.RecentsDismissUtils" to "buildDismissReflowSpringAnimationChain",
+            "com.android.quickstep.recents.views.RecentsView" to "onTouchEvent",
+            "com.android.quickstep.recents.views.RecentsView" to "getHighestVisibleTaskView",
             "com.android.quickstep.TaskViewUtils" to "findTaskViewToLaunch",
             "com.android.launcher3.uioverrides.touchcontrollers.TaskViewDismissTouchController" to "onControllerInterceptTouchEvent",
             "com.android.launcher3.uioverrides.touchcontrollers.TaskViewLaunchTouchController" to "onControllerInterceptTouchEvent",

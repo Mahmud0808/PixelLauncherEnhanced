@@ -54,9 +54,9 @@ class RecentsAppLock(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
-        val taskViewClass = findClass("com.android.quickstep.views.TaskView", suppressError = true) ?: return
+        val taskViewClass = findClass("com.android.quickstep.views.TaskView", "com.android.quickstep.recents.views.TaskView", suppressError = true) ?: return
         this.taskViewClass = taskViewClass
-        iconChipClass = findClass("com.android.quickstep.views.IconAppChipView", suppressError = true)
+        iconChipClass = findClass("com.android.quickstep.views.IconAppChipView", "com.android.quickstep.recents.views.IconAppChipView", suppressError = true)
         hookIndicators()
         LockedApps.addListener { mainHandler.post { refreshIndicators() } }
         val activityManagerWrapperClass = findClass(
@@ -64,7 +64,7 @@ class RecentsAppLock(context: Context) : ModPack(context) {
             suppressError = true
         ) ?: return
 
-        findClass("com.android.quickstep.views.RecentsView", suppressError = true)
+        findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView", suppressError = true)
             .hookMethod("dismissAllTasks")
             .suppressError()
             .runBefore { param ->
@@ -104,7 +104,7 @@ class RecentsAppLock(context: Context) : ModPack(context) {
     }
 
     private fun hookIndicators() {
-        findClass("com.android.quickstep.views.RecentsView", suppressError = true)
+        findClass("com.android.quickstep.views.RecentsView", "com.android.quickstep.recents.views.RecentsView", suppressError = true)
             .hookConstructor()
             .suppressError()
             .runAfter { param -> recentsViewRef = WeakReference(param.thisObject as ViewGroup) }
@@ -118,7 +118,7 @@ class RecentsAppLock(context: Context) : ModPack(context) {
                 applyChipIndicator(chip)
             }
 
-        findClass("com.android.quickstep.views.IconView", suppressError = true)
+        findClass("com.android.quickstep.views.IconView", "com.android.quickstep.recents.views.IconView", suppressError = true)
             .hookMethod("onDraw")
             .suppressError()
             .runAfter { param ->
