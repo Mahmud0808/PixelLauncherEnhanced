@@ -627,6 +627,8 @@
     <string name="section_notification_dots_title">Notification dots</string>
     <string name="notification_dot_count_title">Show notification count</string>
     <string name="notification_dot_count_desc">Show the number of notifications inside the dot</string>
+    <string name="notification_dot_avatar_title">Show sender picture</string>
+    <string name="notification_dot_avatar_desc">Show the sender picture instead of the dot when available</string>
     <string name="notification_dot_block_list_title">Hide dots for selected apps</string>
     <string name="notification_dot_block_list_desc">Choose apps that never show a notification dot</string>
     <string name="fragment_notification_dot_apps_title">Hide notification dots</string>

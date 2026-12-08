@@ -79,6 +79,7 @@ object Constants {
     const val FOLDER_BACKGROUND_BLUR = "xposed_folderbackgroundblur"
     const val FOLDER_BACKGROUND = "xposed_folderbackground"
     const val NOTIFICATION_DOT_COUNT = "xposed_notificationdotcount"
+    const val NOTIFICATION_DOT_AVATAR = "xposed_notificationdotavatar"
     const val NOTIFICATION_DOT_BLOCK_LIST_ENABLED = "xposed_notificationdotblocklistenabled"
     const val NOTIFICATION_DOT_BLOCK_LIST = "xposed_notificationdotblocklist"
     const val HIDE_AT_A_GLANCE = "xposed_hideataglance"

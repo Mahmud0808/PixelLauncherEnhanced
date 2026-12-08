@@ -171,6 +171,13 @@
             android:title="@string/notification_dot_count_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="false"
+            android:key="xposed_notificationdotavatar"
+            android:summary="@string/notification_dot_avatar_desc"
+            android:title="@string/notification_dot_avatar_title"
+            app:iconSpaceReserved="false" />
+
         <com.drdisagree.pixellauncherenhanced.ui.preferences.TwoTargetSwitchPreference
             android:key="xposed_notificationdotblocklistenabled"
             android:summary="@string/notification_dot_block_list_desc"
