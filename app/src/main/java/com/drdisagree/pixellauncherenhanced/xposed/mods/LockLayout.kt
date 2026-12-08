@@ -147,6 +147,7 @@ class LockLayout(context: Context) : ModPack(context) {
 
         launcherPopupItemDragHandlerClass
             .hookMethod("onLongClick")
+            .suppressError()
             .runBefore { param ->
                 if (!lockLayout) return@runBefore
 

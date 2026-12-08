@@ -543,12 +543,25 @@ class DrawerFolders(context: Context) : ModPack(context) {
                 folder.closeNow()
             }
 
-        findClass("com.android.launcher3.QuickstepTransitionManager", suppressError = true)
+        val transitionManagerClass = findClass("com.android.launcher3.QuickstepTransitionManager", suppressError = true)
+
+        transitionManagerClass
             .hookMethod("findLauncherView")
+            .suppressError()
             .runAfter { param ->
                 if (folderHolders.isEmpty() || (param.result as? View).isInAllApps()) return@runAfter
                 val packageName = param.args.firstOrNull().closingPackage() ?: return@runAfter
                 drawerFolderIcon(packageName)?.let { param.result = it }
+            }
+
+        transitionManagerClass
+            .hookMethod("findAppCloseTarget")
+            .suppressError()
+            .runAfter { param ->
+                if (folderHolders.isEmpty() || param.result.closeTargetView().isInAllApps()) return@runAfter
+                val packageName = param.args.firstOrNull().closingPackage() ?: return@runAfter
+                val icon = drawerFolderIcon(packageName) ?: return@runAfter
+                viewCloseTarget(icon)?.let { param.result = it }
             }
 
         listOf(
@@ -736,6 +749,28 @@ class DrawerFolders(context: Context) : ModPack(context) {
         val updated = DrawerFolder.parse(Xprefs.getString(DRAWER_FOLDERS, null)).map(transform)
         folders = updated
         Xprefs.edit().putString(DRAWER_FOLDERS, DrawerFolder.serialize(updated)).apply()
+    }
+
+    private fun Any?.closeTargetView(): View? {
+        return this?.getFieldSilently("view") as? View
+            ?: this?.getFieldSilently("target")?.getFieldSilently("view") as? View
+    }
+
+    private fun viewCloseTarget(view: View): Any? {
+        val targetClass = findClass($$"com.android.launcher3.AppCloseTarget$ViewTarget", suppressError = true)
+            ?: return null
+        return runCatching {
+            val constructor = targetClass.declaredConstructors.firstOrNull { it.parameterTypes.contentEquals(arrayOf(View::class.java)) }
+            if (constructor != null) {
+                constructor.isAccessible = true
+                constructor.newInstance(view)
+            } else {
+                val unsafeClass = Class.forName("sun.misc.Unsafe")
+                val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+                unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, targetClass)
+                    ?.also { it.setFieldSilently("view", view) }
+            }
+        }.getOrNull()
     }
 
     private fun Any?.closingPackage(): String? {

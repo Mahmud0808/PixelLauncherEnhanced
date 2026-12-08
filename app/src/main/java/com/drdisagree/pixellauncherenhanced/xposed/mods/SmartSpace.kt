@@ -551,7 +551,10 @@ class SmartSpace(context: Context) : ModPack(context) {
             $$"com.android.launcher3.model.GridSizeMigrationLogic$WorkspaceItemsToPlace",
             suppressError = true
         )
-        val cellAndSpanClass = findClass("com.android.launcher3.util.CellAndSpan")
+        val cellAndSpanClass = findClass(
+            "com.android.launcher3.util.CellAndSpan",
+            "com.android.launcher3.model.layout.CellAndSpan"
+        )
 
         gridSizeMigrationLogicClass
             .hookMethod("solveGridPlacement")

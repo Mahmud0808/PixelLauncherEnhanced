@@ -15,6 +15,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethod
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callStaticMethod
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyField
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.clearExtraFields
@@ -73,6 +74,10 @@ class LauncherUtils(context: Context) : ModPack(context) {
                         "mInvariantDeviceProfile",
                         "invariantDeviceProfile"
                     )
+                }
+                if (iconCacheInstance == null) {
+                    iconCacheInstance = param.args.firstOrNull { BaseIconCacheClass?.isInstance(it) == true }
+                        ?: param.thisObject.getAnyFieldSilently("mIconCache", "iconCache")
                 }
             }
 
