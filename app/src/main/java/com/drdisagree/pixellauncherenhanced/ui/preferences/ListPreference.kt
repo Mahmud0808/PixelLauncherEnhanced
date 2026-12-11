@@ -126,8 +126,8 @@ class ListPreference : ListPreference {
         binding = true
 
         val labels = entries.map { it.toString() }
+        group.clearOnButtonCheckedListeners()
         if (group.tag != labels) {
-            group.clearOnButtonCheckedListeners()
             group.removeAllViews()
             labels.forEachIndexed { index, label ->
                 val button = (LayoutInflater.from(group.context)
@@ -140,15 +140,6 @@ class ListPreference : ListPreference {
                 group.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             group.tag = labels
-            group.addOnButtonCheckedListener { toggleGroup, checkedId, isChecked ->
-                if (binding || !isChecked) return@addOnButtonCheckedListener
-                val index = toggleGroup.findViewById<View>(checkedId)?.tag as? Int ?: return@addOnButtonCheckedListener
-                val newValue = entryValues.getOrNull(index)?.toString() ?: return@addOnButtonCheckedListener
-                if (newValue != value && callChangeListener(newValue)) {
-                    toggleGroup.tickVibrate()
-                    value = newValue
-                }
-            }
         }
 
         val selected = findIndexOfValue(value)
@@ -162,6 +153,15 @@ class ListPreference : ListPreference {
             }
         }
         binding = false
+        group.addOnButtonCheckedListener { toggleGroup, checkedId, isChecked ->
+            if (binding || !isChecked) return@addOnButtonCheckedListener
+            val index = toggleGroup.findViewById<View>(checkedId)?.tag as? Int ?: return@addOnButtonCheckedListener
+            val newValue = entryValues.getOrNull(index)?.toString() ?: return@addOnButtonCheckedListener
+            if (newValue != value && callChangeListener(newValue)) {
+                toggleGroup.tickVibrate()
+                value = newValue
+            }
+        }
 
         scroll.post {
             fitChoices(scroll, group)
