@@ -198,6 +198,8 @@ object Constants {
     const val GLASS_PERFORMANCE_MODE = "xposed_glassperformancemode"
     const val DISABLE_APP_LAUNCH_BLUR = "xposed_disableapplaunchblur"
     const val UNLOCK_HOME_ANIMATION = "xposed_unlockhomeanimation"
+    const val UNLOCK_HOME_ANIMATION_SPEED = "xposed_unlockhomeanimationspeed"
+    const val UNLOCK_HOME_ANIMATION_INTENSITY = "xposed_unlockhomeanimationintensity"
     const val DISABLE_UNLOCK_RIPPLE = "xposed_disableunlockripple"
 
     const val UPDATE_AUTO_CHECK = "update_autocheck"

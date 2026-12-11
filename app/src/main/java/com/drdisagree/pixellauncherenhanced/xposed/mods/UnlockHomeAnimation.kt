@@ -13,6 +13,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_INTENSITY
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_SPEED
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -29,6 +31,8 @@ import kotlin.math.hypot
 class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     private var enabled = false
+    private var speedMultiplier = 1f
+    private var intensityMultiplier = 1f
     private var pendingUnlock = false
     private var userPresentAtMs = 0L
     private var launcherRef: WeakReference<Activity>? = null
@@ -58,6 +62,8 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(UNLOCK_HOME_ANIMATION, false)
+            speedMultiplier = (getSliderInt(UNLOCK_HOME_ANIMATION_SPEED, 100) / 100f).coerceIn(0.5f, 2.0f)
+            intensityMultiplier = (getSliderInt(UNLOCK_HOME_ANIMATION_INTENSITY, 100) / 100f).coerceIn(0.2f, 2.0f)
         }
     }
 
@@ -178,7 +184,13 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             ?: launcher.getFieldSilently("mHotseat")
 
         val targets = mutableListOf<AnimTarget>()
-        val maxOffset = mContext.toPx(120).toFloat()
+        val speed = speedMultiplier
+        val intensity = intensityMultiplier
+        val maxOffset = (mContext.toPx(120) * intensity).coerceAtLeast(mContext.toPx(24).toFloat())
+        val durationMs = (ANIM_DURATION_MS / speed).toLong().coerceIn(180L, 900L)
+        val maxStaggerMs = MAX_STAGGER_MS / speed
+        val workspaceStartScale = (1f - 0.18f * intensity).coerceIn(0.55f, 0.96f)
+        val dockStartScale = (1f - 0.12f * intensity).coerceIn(0.65f, 0.96f)
 
         val currentPageIndex = workspace?.callMethodSilently("getCurrentPage") as? Int ?: 0
         val currentPage = workspace?.callMethodSilently("getPageAt", currentPageIndex) as? ViewGroup
@@ -200,22 +212,23 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 val dy = childCenterY - centerY
                 val distRatio = (hypot(dx, dy) / maxDist).coerceIn(0f, 1f)
 
-                val startX = (dx * 0.35f).coerceIn(-maxOffset, maxOffset)
-                val startY = (dy * 0.35f + mContext.toPx(20)).coerceIn(-maxOffset, maxOffset)
-                val delay = (distRatio * MAX_STAGGER_MS).toLong()
+                val startX = (dx * 0.35f * intensity).coerceIn(-maxOffset, maxOffset)
+                val startY = (dy * 0.35f * intensity + mContext.toPx(20) * intensity).coerceIn(-maxOffset, maxOffset)
+                val delay = (distRatio * maxStaggerMs).toLong()
 
-                targets.add(AnimTarget(child, startX, startY, 0.82f, delay))
+                targets.add(AnimTarget(child, startX, startY, workspaceStartScale, delay))
             }
         }
 
         val hotseatContainer = (hotseat?.getFieldSilently("mShortcutsAndWidgets") as? ViewGroup)
             ?: (hotseat as? ViewGroup)
         if (hotseatContainer != null) {
-            val dockStartY = mContext.toPx(40).toFloat()
+            val dockStartY = mContext.toPx(40) * intensity
+            val dockDelay = (40f / speed).toLong()
             for (i in 0 until hotseatContainer.childCount) {
                 val child = hotseatContainer.getChildAt(i) ?: continue
                 if (child.visibility != View.VISIBLE) continue
-                targets.add(AnimTarget(child, 0f, dockStartY, 0.88f, 40L))
+                targets.add(AnimTarget(child, 0f, dockStartY, dockStartScale, dockDelay))
             }
         }
 
@@ -236,7 +249,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 .scaleX(1f)
                 .scaleY(1f)
                 .alpha(1f)
-                .setDuration(ANIM_DURATION_MS)
+                .setDuration(durationMs)
                 .setStartDelay(target.delayMs)
                 .setInterpolator(interpolator)
 

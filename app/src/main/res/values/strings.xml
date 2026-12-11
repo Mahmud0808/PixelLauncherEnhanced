@@ -227,8 +227,10 @@
     <string name="fixed_gesture_pill_restart_desc">Launcher restart is required to apply gesture indicator changes.</string>
     <string name="disable_app_launch_blur_title">Disable app launch blur</string>
     <string name="disable_app_launch_blur_summary">Skip fullscreen background blur when opening apps to reduce animation lag</string>
-    <string name="unlock_home_animation_title">Unlock home screen animation</string>
+    <string name="unlock_home_animation_title">iOS home screen animation</string>
     <string name="unlock_home_animation_desc">Animate icons and widgets into place when unlocking to the home screen</string>
+    <string name="unlock_home_animation_speed_title">Animation speed</string>
+    <string name="unlock_home_animation_intensity_title">Scatter intensity</string>
     <string name="disable_unlock_ripple_title">Disable unlock light ripple</string>
     <string name="disable_unlock_ripple_desc">Disable the SystemUI light ripple effect when unlocking (requires SystemUI scope)</string>
     <string name="smart_drawer_title">Smart app grouping</string>
