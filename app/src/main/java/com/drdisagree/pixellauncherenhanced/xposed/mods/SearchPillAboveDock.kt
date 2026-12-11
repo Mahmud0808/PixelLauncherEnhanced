@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import com.drdisagree.pixellauncherenhanced.BuildConfig
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_SEARCH_BAR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_DOCK
@@ -157,7 +158,8 @@ class SearchPillAboveDock(context: Context) : ModPack(context) {
         val contentColor = context.getColor(
             if (night) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900
         )
-        val label = modRes.getString(R.string.search_pill_label)
+        val labelId = modRes.getIdentifier("search_pill_label", "string", BuildConfig.APPLICATION_ID)
+        val label = if (labelId != 0) modRes.getString(labelId) else "Search"
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -174,7 +176,9 @@ class SearchPillAboveDock(context: Context) : ModPack(context) {
             setOnClickListener { it.openDrawerSearch() }
 
             addView(ImageView(context).apply {
-                setImageDrawable(ResourcesCompat.getDrawable(modRes, R.drawable.ic_search, null)?.mutate())
+                val searchIconId = modRes.getIdentifier("ic_search", "drawable", BuildConfig.APPLICATION_ID)
+                    .takeIf { it != 0 } ?: R.drawable.ic_search
+                setImageDrawable(ResourcesCompat.getDrawable(modRes, searchIconId, null)?.mutate())
                 setColorFilter(contentColor)
             }, LinearLayout.LayoutParams(mContext.toPx(ICON_SIZE_DP), mContext.toPx(ICON_SIZE_DP)).apply {
                 marginEnd = mContext.toPx(ICON_GAP_DP)
