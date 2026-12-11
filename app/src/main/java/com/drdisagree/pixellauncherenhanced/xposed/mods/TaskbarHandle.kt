@@ -38,6 +38,7 @@ class TaskbarHandle(context: Context) : ModPack(context) {
     private var mIsRegionDark: Boolean? = null
     private var taskbarManagerRef: WeakReference<Any>? = null
     private val detachedControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
+    private var allowingDetachOnce = false
 
     private fun recreateTaskbar() {
         val manager = taskbarManagerRef?.get()
@@ -126,23 +127,25 @@ class TaskbarHandle(context: Context) : ModPack(context) {
             .runBefore { param ->
                 if (!mFixedPill || param.args.isEmpty()) return@runBefore
                 val controller = param.args[0] ?: return@runBefore
-                if (detachedControllers.add(controller)) {
-                    runCatching {
-                        val compat = controller.getFieldSilently("mController")
-                        if (compat != null) {
-                            compat.callMethodSilently("detachNavigationBarFromApp", true)
-                        } else {
-                            controller.callMethod("detachNavigationBarFromApp", true)
+                val compat = controller.getFieldSilently("mController")
+                val target = compat ?: controller
+                if (detachedControllers.add(target)) {
+                    allowingDetachOnce = true
+                    try {
+                        runCatching {
+                            target.callMethod("detachNavigationBarFromApp", true)
                         }
+                    } finally {
+                        allowingDetachOnce = false
                     }
                 }
             }
 
-        findClass("com.android.quickstep.RecentsAnimationController", suppressError = true)
+        findClass("com.android.systemui.shared.system.RecentsAnimationControllerCompat", suppressError = true)
             .hookMethod("detachNavigationBarFromApp")
             .suppressError()
             .runBefore { param ->
-                if (mFixedPill && param.thisObject in detachedControllers) {
+                if (mFixedPill && !allowingDetachOnce && param.thisObject in detachedControllers) {
                     param.result = null
                 }
             }
