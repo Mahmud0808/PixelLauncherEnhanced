@@ -5,6 +5,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.PIXEL_LAUNCHER
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerMode
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerTabs
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerFolders
+import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartDrawer
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppSearchAlias
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DisableDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.EndlessPages
@@ -99,6 +100,7 @@ object EntryList {
         AppDrawerMode::class.java,
         AppDrawerTabs::class.java,
         DrawerFolders::class.java,
+        SmartDrawer::class.java,
         DisableDock::class.java,
         IconPacks::class.java,
         IconShapes::class.java,
