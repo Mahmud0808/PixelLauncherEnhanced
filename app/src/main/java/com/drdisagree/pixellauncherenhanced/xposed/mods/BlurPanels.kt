@@ -512,7 +512,12 @@ class BlurPanels(context: Context) : ModPack(context) {
                 for (i in 0 until container.childCount) {
                     val child = container.getChildAt(i) ?: continue
                     if (child === arrow || child.visibility != View.VISIBLE || child.background == null) continue
-                    child.installPopupItemPanel(isOptions)
+                    val isShortcutContainer = popup.callMethodSilently("isShortcutContainer", child) == true
+                    if (isShortcutContainer && child is ViewGroup && child.hasVisibleChildBackground()) {
+                        child.hidePopupContainerBackground(isOptions)
+                    } else {
+                        child.installPopupItemPanel(isOptions)
+                    }
                 }
             }
     }
@@ -697,6 +702,37 @@ class BlurPanels(context: Context) : ModPack(context) {
         }
     }
 
+    private fun ViewGroup.hasVisibleChildBackground(): Boolean {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i) ?: continue
+            if (child.visibility == View.VISIBLE && child.background != null) return true
+        }
+        return false
+    }
+
+    private fun View.hidePopupContainerBackground(isOptions: Boolean) {
+        val original = background ?: return
+        if (original.hasBlurPanel()) return
+        hosts.add(this)
+        background = object : DrawableWrapper(original) {
+            override fun draw(canvas: Canvas) {
+                val active = if (isOptions) optionsPopupGlass else appPopupGlass
+                if (!active) super.draw(canvas)
+            }
+        }
+    }
+
+    private fun Drawable.findGradientDrawable(): GradientDrawable? {
+        if (this is GradientDrawable) return this
+        if (this is DrawableWrapper) return drawable?.findGradientDrawable()
+        if (this is LayerDrawable) {
+            for (i in 0 until numberOfLayers) {
+                getDrawable(i)?.findGradientDrawable()?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun View.installPopupItemPanel(isOptions: Boolean) {
         val original = background ?: return
         if (original.hasBlurPanel()) return
@@ -721,11 +757,11 @@ class BlurPanels(context: Context) : ModPack(context) {
             val tintPercent = if (isOptions) optionsPopupBlurTint else appPopupBlurTint
 
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
-            val radii = (original as? GradientDrawable)?.let { gd ->
-                runCatching { gd.cornerRadii }.getOrNull()?.takeIf { it.size == 8 }
-            }
+            val gd = original.findGradientDrawable()
+            val radii = gd?.let { runCatching { it.cornerRadii }.getOrNull()?.takeIf { r -> r.size == 8 } }
+            val gdRadius = gd?.let { runCatching { it.cornerRadius }.getOrNull()?.takeIf { r -> r > 0f } }
             val defaultCorner = 16.dp(this)
-            val topCorner = radii?.get(0) ?: original.outlineRadius() ?: defaultCorner
+            val topCorner = radii?.get(0) ?: gdRadius ?: original.outlineRadius() ?: defaultCorner
             val bottomCorner = radii?.get(4) ?: topCorner
             val tintColor = color?.let {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
