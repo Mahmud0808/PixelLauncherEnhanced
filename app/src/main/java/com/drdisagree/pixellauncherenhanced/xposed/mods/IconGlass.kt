@@ -33,6 +33,8 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.GLASS_PERFORMA
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_BLUR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
@@ -60,6 +62,8 @@ import kotlin.math.ceil
 class IconGlass(context: Context) : ModPack(context) {
 
     private var enabled = false
+    private var smartDrawerEnabled = false
+    private var smartDrawerFollowHome = false
     private var folderGlass = false
     private var liquid = false
     private var blurRadius = 0
@@ -115,6 +119,8 @@ class IconGlass(context: Context) : ModPack(context) {
         Xprefs.apply {
             val background = PanelBackground.supported(getString(ICON_BACKGROUND, PanelBackground.OFF))
             enabled = background != PanelBackground.OFF
+            smartDrawerEnabled = getBoolean(SMART_DRAWER_ENABLED, false)
+            smartDrawerFollowHome = getBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, false)
             folderGlass = PanelBackground.supported(getString(FOLDER_BACKGROUND, PanelBackground.OFF)) != PanelBackground.OFF
             liquid = background == PanelBackground.LIQUID
             blurRadius = getSliderInt(ICON_BACKGROUND_BLUR, DEFAULT_BLUR)
@@ -201,6 +207,7 @@ class IconGlass(context: Context) : ModPack(context) {
             .runBefore { param ->
                 if (!enabled) return@runBefore
                 val host = currentHost.get() ?: return@runBefore
+                if (host.skipSmartDrawerGlass()) return@runBefore
                 val shape = param.args.getOrNull(1) ?: return@runBefore
                 val canvas = param.args.getOrNull(2) as? Canvas ?: return@runBefore
                 val bounds = param.args.getOrNull(3) as? Rect ?: return@runBefore
@@ -317,6 +324,7 @@ class IconGlass(context: Context) : ModPack(context) {
 
                 val floating = view.parent as? View ?: return@runBefore
                 val original = floating.getFieldSilently("mOriginalIcon") as? View ?: return@runBefore
+                if (original.skipSmartDrawerGlass()) return@runBefore
                 val icon = original.getFieldSilently("mIcon") ?: GestureMod.coverIcon(original)
                 val folderItem = original.isFolderIcon() && !OpacityModifier.targetsWholeFolder(floating) &&
                         floating.getFieldSilently("mIconLoadResult")?.getFieldSilently("isThemed") == true
@@ -344,6 +352,7 @@ class IconGlass(context: Context) : ModPack(context) {
                 if (!enabled) return@runBefore
                 val drawable = param.thisObject as? Drawable ?: return@runBefore
                 val host = drawable.hostView() ?: return@runBefore
+                if (host.skipSmartDrawerGlass()) return@runBefore
                 val canvas = param.args.getOrNull(0) as? Canvas ?: return@runBefore
                 val bounds = param.args.getOrNull(1) as? Rect ?: return@runBefore
 
@@ -849,6 +858,9 @@ class IconGlass(context: Context) : ModPack(context) {
     }
 
     private fun View.isInDrawer(): Boolean = ancestry()?.inDrawer == true
+
+    private fun View.skipSmartDrawerGlass(): Boolean =
+        smartDrawerEnabled && !smartDrawerFollowHome && isInDrawer()
 
     private fun View.samplesHome(): Boolean =
         isInDrawer() || openFolder()?.let { OpacityModifier.folderFrost(it)?.home } == true
