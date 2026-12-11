@@ -778,9 +778,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
                 preview.addView(child, lp)
             }
-            if (bound == null || (SystemClock.uptimeMillis() <= collapseAnimUntilMs && animatedCollapseKeys.add("card_${category.id}"))) {
-                animateIn(card, 0L)
-            }
+            if (bound == null) animateIn(card, 0L)
             return
         }
 
@@ -818,13 +816,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
             }
             grid.addView(child, lp)
         }
-        if (SystemClock.uptimeMillis() <= collapseAnimUntilMs && animatedCollapseKeys.add("card_${category.id}")) {
-            animateIn(card, 0L)
-        } else {
-            card.animate().cancel()
-            card.alpha = 1f
-            card.translationY = 0f
-        }
+        card.animate().cancel()
+        card.alpha = 1f
+        card.translationY = 0f
     }
 
     private fun createMiniCluster(
