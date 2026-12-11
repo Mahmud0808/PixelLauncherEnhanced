@@ -233,6 +233,8 @@
     <string name="unlock_home_animation_intensity_title">Scatter intensity</string>
     <string name="disable_unlock_ripple_title">Disable unlock light ripple</string>
     <string name="disable_unlock_ripple_desc">Disable the SystemUI light ripple effect when unlocking (requires SystemUI scope)</string>
+    <string name="smart_drawer_reset_on_close_title">Reset to main drawer on close</string>
+    <string name="smart_drawer_reset_on_close_desc">Return to the main app groups when closing the app drawer from a submenu</string>
     <string name="smart_drawer_title">Smart app grouping</string>
     <string name="smart_drawer_desc">Group apps by category in the app drawer</string>
     <string name="smart_drawer_groups_category">App groups</string>

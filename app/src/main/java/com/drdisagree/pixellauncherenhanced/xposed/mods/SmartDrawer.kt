@@ -40,6 +40,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_E
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_RESET_ON_CLOSE
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.ui.fragments.SmartDrawerSettings
 import com.drdisagree.pixellauncherenhanced.utils.SmartDrawerStore
@@ -83,6 +84,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var enabled = false
+    private var resetOnClose = true
     private var pinnedEnabled = false
     private var pinnedPackages: List<String> = emptyList()
     private var customGroups: List<DrawerFolder> = emptyList()
@@ -104,6 +106,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(SMART_DRAWER_ENABLED, false)
+            resetOnClose = getBoolean(SMART_DRAWER_RESET_ON_CLOSE, true)
             pinnedEnabled = getBoolean(SMART_DRAWER_PINNED_ENABLED, false)
             pinnedPackages = SmartDrawerSettings.parsePinnedApps(getString(SMART_DRAWER_PINNED_APPS, null))
             customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
@@ -146,7 +149,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .capability("Smart drawer")
             .runAfter { param ->
                 appLists.add(param.thisObject)
-                if (!enabled || param.thisObject.isSearching()) return@runAfter
+                if (!enabled) return@runAfter
+                if (param.thisObject.isSearching()) {
+                    stripSmartItems(param.thisObject)
+                    return@runAfter
+                }
 
                 val start = param.args.firstOrNull { it is Int } as? Int ?: return@runAfter
                 val end = param.result as? Int ?: return@runAfter
@@ -208,7 +215,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .capability("Smart drawer")
             .runAfter { param ->
                 appLists.add(param.thisObject)
-                if (!enabled || param.thisObject.isSearching()) return@runAfter
+                if (!enabled) return@runAfter
+                if (param.thisObject.isSearching()) {
+                    stripSmartItems(param.thisObject)
+                    return@runAfter
+                }
 
                 @Suppress("UNCHECKED_CAST")
                 val apps = (param.thisObject.getFieldSilently("mApps") as? List<*>)?.filterNotNull() ?: return@runAfter
@@ -420,12 +431,21 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .hookMethod("onStateTransitionComplete")
             .suppressError()
             .runAfter { param ->
-                if (!enabled || expandedCategory == null) return@runAfter
+                if (!enabled || !resetOnClose || expandedCategory == null) return@runAfter
                 val targetState = param.args.getOrNull(0)
                 if (allAppsState != null && targetState !== allAppsState) {
                     expandedCategory = null
                     refreshLists()
                 }
+            }
+
+        findClass("com.android.launcher3.allapps.ActivityAllAppsContainerView", suppressError = true)
+            .hookMethod("reset")
+            .suppressError()
+            .runBefore {
+                if (!enabled || !resetOnClose || expandedCategory == null) return@runBefore
+                expandedCategory = null
+                refreshLists()
             }
 
         allAppsStateClass
@@ -993,8 +1013,26 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }
     }
 
-    private fun Any.isSearching(): Boolean =
-        (getFieldSilently("mSearchResults") as? List<*>)?.isNotEmpty() == true
+    private fun Any.isSearching(): Boolean {
+        if ((getFieldSilently("mSearchResults") as? List<*>)?.isNotEmpty() == true) return true
+        if (getFieldSilently("mItemFilter") != null) return true
+        if (callMethodSilently("hasSearchResults") == true) return true
+        val allApps = getFieldSilently("mAllApps")
+        if (allApps != null) {
+            if (allApps.callMethodSilently("isSearching") == true) return true
+            if (allApps.callMethodSilently("getSearchResultList") === this) return true
+        }
+        return false
+    }
+
+    private fun stripSmartItems(appsList: Any) {
+        @Suppress("UNCHECKED_CAST")
+        val items = appsList.getFieldSilently("mAdapterItems") as? MutableList<Any?> ?: return
+        items.removeAll { item ->
+            val vt = item?.getFieldSilently("viewType") as? Int ?: 0
+            vt and SMART_VIEW_TYPE_MASK != 0
+        }
+    }
 
     private fun clearFastScrollerSectionsFrom(appsList: Any, fromIndex: Int) {
         @Suppress("UNCHECKED_CAST")

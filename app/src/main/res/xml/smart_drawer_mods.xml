@@ -26,6 +26,13 @@
             android:title="@string/smart_drawer_follow_home_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="true"
+            android:key="xposed_smartdrawerresetonclose"
+            android:summary="@string/smart_drawer_reset_on_close_desc"
+            android:title="@string/smart_drawer_reset_on_close_title"
+            app:iconSpaceReserved="false" />
+
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
     <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
