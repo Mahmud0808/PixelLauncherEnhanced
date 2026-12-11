@@ -17,8 +17,8 @@ android {
         applicationId = "com.drdisagree.pixellauncherenhanced"
         minSdk = 31
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.1.5"
+        versionCode = 14
+        versionName = "2.1.6"
         base.archivesName = "PLEnhanced v${defaultConfig.versionName}"
     }
 
