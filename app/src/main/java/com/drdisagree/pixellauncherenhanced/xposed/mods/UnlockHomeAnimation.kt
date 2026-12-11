@@ -39,11 +39,14 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     private var lastPausedAtMs = 0L
     private var userPresentAtMs = 0L
     private var lastUnlockAnimAtMs = 0L
+    private var preparedTargets: List<AnimTarget>? = null
+    private var preparedAtMs = 0L
     private var launcherRef: WeakReference<Activity>? = null
     private var receiverRegistered = false
     private val hookedControllerClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(HashSet())
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val restorePreparedRunnable = Runnable { restorePreparedTargets() }
     private val interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -144,7 +147,11 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .hookMethod("prepareForUnlock")
             .suppressError()
             .runBefore { param ->
-                if (enabled) param.result = null
+                if (!enabled) return@runBefore
+                param.result = null
+                if (pendingUnlock) {
+                    runOnMainImmediate { prepareHomeItems() }
+                }
             }
 
         controllerClass
@@ -156,7 +163,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 val now = SystemClock.uptimeMillis()
                 pendingUnlock = true
                 userPresentAtMs = now
-                mainHandler.post { maybeRunUnlockAnimation(ignoreKeyguard = true) }
+                runOnMainImmediate { maybeRunUnlockAnimation(ignoreKeyguard = true) }
             }
 
         controllerClass
@@ -165,6 +172,54 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .runBefore { param ->
                 if (enabled) param.result = null
             }
+    }
+
+    private inline fun runOnMainImmediate(crossinline block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.postAtFrontOfQueue { block() }
+        }
+    }
+
+    private fun prepareHomeItems() {
+        val launcher = launcherRef?.get() ?: return
+        if (launcher.isDestroyed || launcher.isFinishing) return
+        val stateName = launcher.callMethodSilently("getStateManager")
+            ?.callMethodSilently("getState")
+            ?.toString()
+        if (stateName != null && !stateName.equals("Normal", ignoreCase = true)) return
+
+        val targets = collectTargets(launcher)
+        if (targets.isEmpty()) return
+        mainHandler.removeCallbacks(restorePreparedRunnable)
+        targets.forEach { target ->
+            val view = target.view
+            view.animate().cancel()
+            view.translationX = target.startX
+            view.translationY = target.startY
+            view.scaleX = target.startScale
+            view.scaleY = target.startScale
+            view.alpha = 0f
+        }
+        preparedTargets = targets
+        preparedAtMs = SystemClock.uptimeMillis()
+        mainHandler.postDelayed(restorePreparedRunnable, PREPARE_TIMEOUT_MS)
+    }
+
+    private fun restorePreparedTargets() {
+        val targets = preparedTargets ?: return
+        preparedTargets = null
+        preparedAtMs = 0L
+        targets.forEach { target ->
+            val view = target.view
+            view.animate().cancel()
+            view.translationX = 0f
+            view.translationY = 0f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            view.alpha = 1f
+        }
     }
 
     private fun maybeRunUnlockAnimation(ignoreKeyguard: Boolean = false) {
@@ -201,7 +256,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         animateHomeItems(launcher)
     }
 
-    private fun animateHomeItems(launcher: Activity) {
+    private fun collectTargets(launcher: Activity): List<AnimTarget> {
         val workspace = launcher.callMethodSilently("getWorkspace")
             ?: launcher.getFieldSilently("mWorkspace")
         val hotseat = launcher.callMethodSilently("getHotseat")
@@ -211,7 +266,6 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         val speed = speedMultiplier
         val intensity = intensityMultiplier
         val maxOffset = (mContext.toPx(120) * intensity).coerceAtLeast(mContext.toPx(24).toFloat())
-        val durationMs = (ANIM_DURATION_MS / speed).toLong().coerceIn(180L, 900L)
         val maxStaggerMs = MAX_STAGGER_MS / speed
         val workspaceStartScale = (1f - 0.18f * intensity).coerceIn(0.55f, 0.96f)
         val dockStartScale = (1f - 0.12f * intensity).coerceIn(0.65f, 0.96f)
@@ -256,16 +310,32 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             }
         }
 
+        return targets
+    }
+
+    private fun animateHomeItems(launcher: Activity) {
+        mainHandler.removeCallbacks(restorePreparedRunnable)
+        val now = SystemClock.uptimeMillis()
+        val reused = preparedTargets?.takeIf { now - preparedAtMs <= PREPARE_TIMEOUT_MS }
+        preparedTargets = null
+        preparedAtMs = 0L
+
+        val targets = reused ?: collectTargets(launcher)
         if (targets.isEmpty()) return
+
+        val speed = speedMultiplier
+        val durationMs = (ANIM_DURATION_MS / speed).toLong().coerceIn(180L, 900L)
 
         targets.forEachIndexed { index, target ->
             val view = target.view
-            view.animate().cancel()
-            view.translationX = target.startX
-            view.translationY = target.startY
-            view.scaleX = target.startScale
-            view.scaleY = target.startScale
-            view.alpha = 0f
+            if (reused == null) {
+                view.animate().cancel()
+                view.translationX = target.startX
+                view.translationY = target.startY
+                view.scaleX = target.startScale
+                view.scaleY = target.startScale
+                view.alpha = 0f
+            }
 
             val anim = view.animate()
                 .translationX(0f)
@@ -298,5 +368,6 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         private const val UNLOCK_WINDOW_MS = 900L
         private const val UNLOCK_DEBOUNCE_MS = 1000L
         private const val SCREEN_OFF_GRACE_MS = 1000L
+        private const val PREPARE_TIMEOUT_MS = 1500L
     }
 }
