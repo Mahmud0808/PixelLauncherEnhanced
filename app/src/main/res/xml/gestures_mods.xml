@@ -71,6 +71,13 @@
             android:title="@string/hide_navigation_space_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="false"
+            android:key="xposed_fixedgesturepill"
+            android:summary="@string/fixed_gesture_pill_desc"
+            android:title="@string/fixed_gesture_pill_title"
+            app:iconSpaceReserved="false" />
+
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
 </PreferenceScreen>

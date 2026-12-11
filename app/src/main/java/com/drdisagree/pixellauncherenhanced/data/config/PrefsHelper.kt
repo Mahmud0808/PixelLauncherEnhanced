@@ -44,6 +44,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.FREEFORM_GESTU
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FREEFORM_GESTURE_PROGRESS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FREEFORM_MODE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_APPS_FROM_APP_DRAWER
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.FIXED_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_BLUR
@@ -195,6 +196,8 @@ object PrefsHelper {
             FREEFORM_MODE -> getBoolean(FREEFORM_GESTURE)
 
             HIDE_NAVIGATION_SPACE -> getBoolean(HIDE_GESTURE_PILL)
+
+            FIXED_GESTURE_PILL -> !getBoolean(HIDE_GESTURE_PILL)
 
             HIDE_DRAWER_HANDLE -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 

@@ -7,8 +7,10 @@ import android.graphics.Color
 import android.graphics.Insets
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.FIXED_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_NAVIGATION_SPACE
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
@@ -28,6 +30,7 @@ class TaskbarHandle(context: Context) : ModPack(context) {
 
     private var mHidePill = false
     private var mHideNavSpace = false
+    private var mFixedPill = false
     private var stashedHandleViewObj: Any? = null
     private var mIsRegionDark: Boolean? = null
     private var taskbarManagerRef: WeakReference<Any>? = null
@@ -44,11 +47,17 @@ class TaskbarHandle(context: Context) : ModPack(context) {
         Xprefs.apply {
             mHidePill = getBoolean(HIDE_GESTURE_PILL, false)
             mHideNavSpace = mHidePill && getBoolean(HIDE_NAVIGATION_SPACE, false)
+            mFixedPill = getBoolean(FIXED_GESTURE_PILL, false)
         }
 
         when (key.firstOrNull()) {
             HIDE_GESTURE_PILL -> updateHandleColor(true)
             HIDE_NAVIGATION_SPACE -> Handler(Looper.getMainLooper()).post { recreateTaskbar() }
+            FIXED_GESTURE_PILL -> if (mFixedPill) {
+                (stashedHandleViewObj as? View)?.let { view ->
+                    view.post { view.translationY = 0f }
+                }
+            }
         }
     }
 
@@ -87,6 +96,15 @@ class TaskbarHandle(context: Context) : ModPack(context) {
             .hookMethod("updateHandleColor")
             .runBefore { param ->
                 mIsRegionDark = param.args[0] as? Boolean
+            }
+
+        View::class.java
+            .hookMethod("setTranslationY")
+            .parameters(Float::class.javaPrimitiveType!!)
+            .runBefore { param ->
+                if (mFixedPill && stashedHandleViewClass?.isInstance(param.thisObject) == true) {
+                    param.args[0] = 0f
+                }
             }
 
         val taskbarActivityContextClass =

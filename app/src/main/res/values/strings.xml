@@ -222,6 +222,8 @@
     <string name="hide_gesture_pill_desc">May not work on older android versions</string>
     <string name="hide_navigation_space_title">Hide navigation bar space</string>
     <string name="hide_navigation_space_desc">Remove empty space around the navigation bar</string>
+    <string name="fixed_gesture_pill_title">Keep gesture indicator fixed</string>
+    <string name="fixed_gesture_pill_desc">Keep the navigation pill fixed at the bottom when swiping apps</string>
     <string name="lock_layout_title">Lock layout</string>
     <string name="endless_scrolling_title">Endless page scrolling</string>
     <string name="endless_scrolling_desc">Swipe past the last page to go back to the first</string>
