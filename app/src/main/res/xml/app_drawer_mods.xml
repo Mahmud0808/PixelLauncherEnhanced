@@ -199,11 +199,12 @@
             app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.DrawerFolders"
             app:iconSpaceReserved="false" />
 
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.TwoTargetSwitchPreference
             android:defaultValue="false"
             android:key="xposed_smartdrawerenabled"
             android:summary="@string/smart_drawer_desc"
             android:title="@string/smart_drawer_title"
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.SmartDrawerSettings"
             app:iconSpaceReserved="false" />
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>

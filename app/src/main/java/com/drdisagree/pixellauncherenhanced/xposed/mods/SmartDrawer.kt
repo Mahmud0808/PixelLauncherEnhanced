@@ -31,6 +31,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ICON_SIZE
+import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime.modRes
@@ -53,23 +56,27 @@ import java.util.WeakHashMap
 class SmartDrawer(context: Context) : ModPack(context) {
 
     private data class SmartCategory(
-        val category: Int,
+        val id: String,
         val title: String,
         val apps: List<Any>,
-        val isHeader: Boolean = false
+        val isHeader: Boolean = false,
+        val iconDp: Int = DEFAULT_BIG_ICON_DP
     ) {
         val components: List<ComponentName?> = apps.map { it.getFieldSilently("componentName") as? ComponentName }
 
         fun sameContent(other: SmartCategory): Boolean =
-            category == other.category &&
+            id == other.id &&
                 isHeader == other.isHeader &&
+                iconDp == other.iconDp &&
                 title == other.title &&
                 components == other.components
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var enabled = false
-    private var expandedCategory: Int? = null
+    private var bigIconDp = DEFAULT_BIG_ICON_DP
+    private var customGroups: List<DrawerFolder> = emptyList()
+    private var expandedCategory: String? = null
     private val appLists: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val cardHolders: MutableMap<Any, LinearLayout> = Collections.synchronizedMap(WeakHashMap())
     private val headerHolders: MutableMap<Any, LinearLayout> = Collections.synchronizedMap(WeakHashMap())
@@ -84,11 +91,15 @@ class SmartDrawer(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(SMART_DRAWER_ENABLED, false)
+            bigIconDp = getSliderInt(SMART_DRAWER_ICON_SIZE, DEFAULT_BIG_ICON_DP).coerceIn(40, 72)
+            customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
         }
         if (!enabled) expandedCategory = null
 
-        if (key.firstOrNull() == SMART_DRAWER_ENABLED) {
-            mainHandler.post { refreshLists() }
+        when (key.firstOrNull()) {
+            SMART_DRAWER_ENABLED,
+            SMART_DRAWER_ICON_SIZE,
+            SMART_DRAWER_GROUPS -> mainHandler.post { refreshLists() }
         }
     }
 
@@ -138,7 +149,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
                 val expanded = expandedCategory
                 if (expanded != null) {
-                    val category = categories.firstOrNull { it.category == expanded }
+                    val category = categories.firstOrNull { it.id == expanded }
                     if (category != null) {
                         val allowed = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()).apply {
                             addAll(category.apps)
@@ -201,7 +212,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
                 val expanded = expandedCategory
                 if (expanded != null) {
-                    val category = categories.firstOrNull { it.category == expanded }
+                    val category = categories.firstOrNull { it.id == expanded }
                     if (category != null) {
                         val allowed = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()).apply {
                             addAll(category.apps)
@@ -328,7 +339,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 val other = param.args.getOrNull(0).getExtraFieldSilently(SMART_CATEGORY) as? SmartCategory
                 if (mine == null && other == null) return@runBefore
                 param.result = mine != null && other != null &&
-                    mine.category == other.category && mine.isHeader == other.isHeader
+                    mine.id == other.id && mine.isHeader == other.isHeader
             }
 
         adapterItemClass
@@ -360,18 +371,52 @@ class SmartDrawer(context: Context) : ModPack(context) {
     }
 
     private fun groupApps(apps: List<Any>): List<SmartCategory> {
+        val result = mutableListOf<SmartCategory>()
+        val excluded = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
+
+        if (customGroups.isNotEmpty()) {
+            val byPkg = apps.groupBy { (it.getFieldSilently("componentName") as? ComponentName)?.packageName }
+            customGroups.forEach { folder ->
+                val members = folder.apps
+                    .flatMap { pkg -> byPkg[pkg].orEmpty() }
+                    .filter { excluded.add(it) }
+                    .sortedWith(labelOrder)
+                if (members.isNotEmpty()) {
+                    result.add(
+                        SmartCategory(
+                            id = "folder:${folder.id}",
+                            title = folder.title,
+                            apps = members,
+                            iconDp = bigIconDp
+                        )
+                    )
+                }
+            }
+        }
+
         val pm = mContext.packageManager
         val buckets = LinkedHashMap<Int, MutableList<Any>>().apply {
             CATEGORY_ORDER.forEach { put(it, mutableListOf()) }
         }
         apps.forEach { app ->
+            if (app in excluded) return@forEach
             val pkg = (app.getFieldSilently("componentName") as? ComponentName)?.packageName
             val cat = resolveCategory(pm, pkg)
             buckets.getOrPut(cat) { mutableListOf() }.add(app)
         }
-        return buckets.entries.mapNotNull { (cat, list) ->
-            if (list.isEmpty()) null else SmartCategory(cat, categoryTitle(cat), list.sortedWith(labelOrder))
+        buckets.entries.forEach { (cat, list) ->
+            if (list.isNotEmpty()) {
+                result.add(
+                    SmartCategory(
+                        id = "cat:$cat",
+                        title = categoryTitle(cat),
+                        apps = list.sortedWith(labelOrder),
+                        iconDp = bigIconDp
+                    )
+                )
+            }
         }
+        return result
     }
 
     private fun resolveCategory(pm: PackageManager, packageName: String?): Int {
@@ -537,14 +582,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.contentDescription = category.title
         preview.removeAllViews()
 
-        val expandClick = View.OnClickListener { expandCategory(category.category) }
+        val expandClick = View.OnClickListener { expandCategory(category.id) }
         titleView.setOnClickListener(expandClick)
         preview.setOnClickListener(expandClick)
         card.setOnClickListener(expandClick)
 
         val apps = category.apps
+        val iconDp = category.iconDp
+        val smallIconDp = (iconDp * SMALL_ICON_DP / DEFAULT_BIG_ICON_DP).coerceIn(18, 36)
         val gap = dp(card, CARD_GAP_DP)
-        val cell = dp(card, BIG_ICON_DP)
+        val cell = dp(card, iconDp)
         val stride = cell + gap
         val grid = FrameLayout(card.context).apply {
             setOnClickListener(expandClick)
@@ -554,9 +601,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val count = minOf(apps.size, 4)
         for (i in 0 until count) {
             val child: View = if (apps.size > 4 && i == 3) {
-                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), expandClick)
+                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), smallIconDp, expandClick)
             } else {
-                createAppIcon(activityContext, card, apps[i], cell, focusListener, interactive = true)
+                createAppIcon(activityContext, card, apps[i], cell, focusListener)
                     ?: continue
             }
             val lp = FrameLayout.LayoutParams(cell, cell).apply {
@@ -572,6 +619,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         parent: ViewGroup,
         activityContext: Context,
         apps: List<Any>,
+        smallIconDp: Int,
         expandClick: View.OnClickListener
     ): View {
         val container = FrameLayout(parent.context).apply {
@@ -580,7 +628,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
             setOnClickListener(expandClick)
         }
         val gap = dp(parent, 4)
-        val smallSize = dp(parent, SMALL_ICON_DP)
+        val smallSize = dp(parent, smallIconDp)
         val gridSize = smallSize * 2 + gap
         val grid = FrameLayout(parent.context)
         container.addView(grid, FrameLayout.LayoutParams(gridSize, gridSize, Gravity.CENTER))
@@ -631,65 +679,41 @@ class SmartDrawer(context: Context) : ModPack(context) {
         parent: ViewGroup,
         appInfo: Any,
         size: Int,
-        focusListener: View.OnFocusChangeListener?,
-        interactive: Boolean
+        focusListener: View.OnFocusChangeListener?
     ): View? {
         val layoutId = activityContext.resources.getIdentifier("all_apps_icon", "layout", activityContext.packageName)
         if (layoutId == 0) return null
-        val icon = runCatching {
+        val btv = runCatching {
             LayoutInflater.from(activityContext).inflate(layoutId, parent, false)
-        }.getOrNull() ?: return null
+        }.getOrNull() as? TextView ?: return null
 
-        icon.callMethodSilently("reset")
-        icon.callMethodSilently("applyFromApplicationInfo", appInfo)
-        icon.callMethodSilently("setTextVisibility", false)
-        icon.callMethodSilently("setCenterVertically", false)
-        (icon as? TextView)?.apply {
-            text = ""
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
-            compoundDrawablePadding = 0
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-        }
-        icon.setPadding(0, 0, 0, 0)
+        btv.callMethodSilently("reset")
+        btv.callMethodSilently("applyFromApplicationInfo", appInfo)
+        val drawable = btv.compoundDrawablesRelative.getOrNull(1)
+            ?: btv.compoundDrawables.getOrNull(1)
+            ?: return null
 
-        if (interactive) {
-            (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
-                icon.setOnClickListener(it)
-            }
-            (activityContext.callMethodSilently("getAllAppsItemLongClickListener") as? View.OnLongClickListener)?.let {
-                icon.setOnLongClickListener(it)
-            }
-            focusListener?.let { icon.setOnFocusChangeListener(it) }
-        } else {
-            icon.isClickable = false
-            icon.isLongClickable = false
-            icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
+            btv.setOnClickListener(it)
         }
+        (activityContext.callMethodSilently("getAllAppsItemLongClickListener") as? View.OnLongClickListener)?.let {
+            btv.setOnLongClickListener(it)
+        }
+        focusListener?.let { btv.setOnFocusChangeListener(it) }
+        btv.alpha = 0f
 
-        val topDrawable = (icon as? TextView)?.let {
-            it.compoundDrawablesRelative.getOrNull(1) ?: it.compoundDrawables.getOrNull(1)
-        }
-        val iconSize = topDrawable?.bounds?.width()?.takeIf { it > 0 }
-            ?: topDrawable?.intrinsicWidth?.takeIf { it > 0 }
-            ?: icon.findFieldInHierarchy("mIconSize")?.takeIf { it > 0 }
-            ?: size
+        val container = FrameLayout(parent.context)
+        container.addView(btv, FrameLayout.LayoutParams(size, size))
 
-        val wrapper = FrameLayout(parent.context).apply {
-            clipChildren = false
-            clipToPadding = false
+        val imageView = ImageView(parent.context).apply {
+            setImageDrawable(drawable)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = btv.text
+            setOnClickListener { btv.performClick() }
+            setOnLongClickListener { btv.performLongClick() }
         }
-        if (iconSize != size) {
-            val scale = size.toFloat() / iconSize.toFloat()
-            icon.pivotX = iconSize / 2f
-            icon.pivotY = iconSize / 2f
-            icon.scaleX = scale
-            icon.scaleY = scale
-        }
-        wrapper.addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
-        return wrapper
+        container.addView(imageView, FrameLayout.LayoutParams(size, size))
+        return container
     }
 
     private fun Any.findFieldInHierarchy(name: String): Int? {
@@ -717,8 +741,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .start()
     }
 
-    private fun expandCategory(category: Int) {
-        expandedCategory = category
+    private fun expandCategory(categoryId: String) {
+        expandedCategory = categoryId
         refreshLists()
     }
 
@@ -780,7 +804,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
-        private const val BIG_ICON_DP = 60
+        private const val DEFAULT_BIG_ICON_DP = 60
         private const val SMALL_ICON_DP = 28
 
         private val CATEGORY_ORDER = intArrayOf(

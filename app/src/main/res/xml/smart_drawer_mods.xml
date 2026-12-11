@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PageHeaderPreference
+        android:key="page_header_smart_drawer"
+        app:iconSpaceReserved="false" />
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="xposed_smart_drawer_layout"
+        android:icon="@drawable/ic_section_layout"
+        android:title="@string/section_layout_title"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_smartdrawericonsize"
+            android:title="@string/smart_drawer_icon_size_title"
+            app:defaultValue="60"
+            app:hideValueOnDefault="true"
+            app:iconSpaceReserved="false"
+            app:maxVal="72"
+            app:minVal="40"
+            app:showDefaultIndicator="true"
+            app:showResetButton="true"
+            app:tickInterval="2"
+            app:valueFormat="dp" />
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="smart_drawer_groups_category"
+        android:icon="@drawable/ic_section_folders"
+        android:title="@string/smart_drawer_groups_category"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+            android:key="smart_drawer_add_group"
+            android:summary="@string/smart_drawer_add_group_desc"
+            android:title="@string/smart_drawer_add_group_title"
+            app:iconSpaceReserved="false" />
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
+</PreferenceScreen>
