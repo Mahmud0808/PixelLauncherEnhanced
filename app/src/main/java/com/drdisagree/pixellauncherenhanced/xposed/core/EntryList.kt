@@ -48,6 +48,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.SearchPillAboveDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ShortcutBadge
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartSpace
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIBackArrow
+import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIUnlockRipple
 import com.drdisagree.pixellauncherenhanced.xposed.mods.TaskbarHandle
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIcons
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIconsColor
@@ -123,6 +124,7 @@ object EntryList {
 
             SYSTEMUI_PACKAGE -> {
                 modPacks.add(SystemUIBackArrow::class.java)
+                modPacks.add(SystemUIUnlockRipple::class.java)
             }
         }
 
