@@ -509,6 +509,8 @@ class BlurPanels(context: Context) : ModPack(context) {
                 val active = if (isOptions) optionsPopupGlass else appPopupGlass
                 arrow?.alpha = if (active) 0f else 1f
 
+                if (!isOptions && container !== popup) return@runAfter
+
                 for (i in 0 until container.childCount) {
                     val child = container.getChildAt(i) ?: continue
                     if (child === arrow || child.visibility != View.VISIBLE) continue
