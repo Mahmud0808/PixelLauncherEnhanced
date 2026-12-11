@@ -16,7 +16,6 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
-import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
@@ -48,9 +47,6 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
     private val bgViews: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private val blurDrawables: MutableMap<View, Drawable> = Collections.synchronizedMap(WeakHashMap())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-    }
     private val cardRect = RectF()
     private val cardPath = Path()
     private val fallbackRadii = FloatArray(8)
@@ -226,32 +222,6 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
             fillPaint.color = finalTint
             canvas.drawPath(cardPath, fillPaint)
-        }
-
-        if (liquid) {
-            val rimStrength = style.rim.coerceIn(0f, 2f)
-            if (rimStrength > 0f) {
-                val strokeWidth = (1f * density * rimStrength).coerceAtLeast(0.5f)
-                val rimAlpha = ((if (isNight) 56 else 80) * rimStrength * effectiveAlpha)
-                    .roundToInt().coerceIn(0, 255)
-                rimPaint.strokeWidth = strokeWidth
-                rimPaint.color = ColorUtils.setAlphaComponent(style.outlineColor, rimAlpha)
-                val inset = strokeWidth / 2f
-                cardRect.inset(inset, inset)
-                cardPath.reset()
-                val insetRadii = FloatArray(8) { i -> (radii[i] - inset).coerceAtLeast(0f) }
-                cardPath.addRoundRect(cardRect, insetRadii, Path.Direction.CW)
-                canvas.drawPath(cardPath, rimPaint)
-            }
-        } else {
-            GlassShader.drawOutline(
-                canvas = canvas,
-                rect = cardRect,
-                radii = radii,
-                style = style,
-                alpha = effectiveAlpha,
-                density = density
-            )
         }
 
         return true
