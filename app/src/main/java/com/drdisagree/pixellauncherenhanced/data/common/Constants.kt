@@ -12,6 +12,7 @@ object Constants {
     const val FRAMEWORK_PACKAGE = "android"
     const val PIXEL_LAUNCHER_PACKAGE = "com.google.android.apps.nexuslauncher"
     const val LAUNCHER3_PACKAGE = "com.android.launcher3"
+    const val SYSTEMUI_PACKAGE = "com.android.systemui"
 
     // Preferences
     const val VIBRATE_UI = "vibrate_ui"
