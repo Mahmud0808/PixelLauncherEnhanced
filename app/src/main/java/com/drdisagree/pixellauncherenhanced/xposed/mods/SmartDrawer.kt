@@ -148,7 +148,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                             info != null && info in allowed
                         }
                         val headerItem = createAdapterItem(
-                            iconViewType or SMART_HEADER_VIEW_TYPE,
+                            SMART_HEADER_VIEW_TYPE,
                             category.copy(isHeader = true)
                         ) ?: return@runAfter
                         sub.clear()
@@ -162,7 +162,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
 
                 val cardItems = categories.mapNotNull { category ->
-                    createAdapterItem(iconViewType or SMART_CARD_VIEW_TYPE, category)
+                    createAdapterItem(SMART_CARD_VIEW_TYPE, category)
                 }
                 if (cardItems.isEmpty()) return@runAfter
 
@@ -211,7 +211,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                             info != null && info in allowed
                         }
                         val headerItem = createAdapterItem(
-                            iconViewType or SMART_HEADER_VIEW_TYPE,
+                            SMART_HEADER_VIEW_TYPE,
                             category.copy(isHeader = true)
                         ) ?: return@runAfter
                         tail.clear()
@@ -224,7 +224,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
 
                 val cardItems = categories.mapNotNull { category ->
-                    createAdapterItem(iconViewType or SMART_CARD_VIEW_TYPE, category)
+                    createAdapterItem(SMART_CARD_VIEW_TYPE, category)
                 }
                 if (cardItems.isEmpty()) return@runAfter
 
@@ -304,8 +304,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 if (!enabled) return@runBefore
                 val position = param.args[0] as? Int ?: return@runBefore
                 val adapter = param.thisObject.getFieldSilently("this$0") ?: return@runBefore
-                val layoutMgr = adapter.getFieldSilently("mGridLayoutMgr") ?: return@runBefore
-                val totalSpans = layoutMgr.callMethodSilently("getSpanCount") as? Int ?: return@runBefore
+                val layoutMgr = adapter.getFieldSilently("mGridLayoutMgr")
+                val totalSpans = (layoutMgr?.getFieldSilently("mSpanCount") as? Int)
+                    ?: (layoutMgr?.callMethodSilently("getSpanCount") as? Int)
+                    ?: (adapter.getFieldSilently("mAppsPerRow") as? Int)
+                    ?: return@runBefore
                 val apps = adapter.getFieldSilently("mApps") ?: return@runBefore
                 val items = apps.getFieldSilently("mAdapterItems") as? List<*> ?: return@runBefore
                 val item = items.getOrNull(position) ?: return@runBefore
@@ -575,18 +578,15 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val gap = dp(parent, 4)
         val smallSize = dp(parent, SMALL_ICON_DP)
         val gridSize = smallSize * 2 + gap
-        val grid = FrameLayout(parent.context)
+        val grid = FrameLayout(parent.context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
         container.addView(grid, FrameLayout.LayoutParams(gridSize, gridSize, Gravity.CENTER))
 
-        val baseSize = dp(parent, BIG_ICON_DP)
-        val scale = smallSize.toFloat() / baseSize.toFloat()
         for (i in 0 until minOf(apps.size, 4)) {
-            val icon = createAppIcon(activityContext, grid, apps[i], baseSize, null, interactive = false) ?: continue
-            icon.pivotX = 0f
-            icon.pivotY = 0f
-            icon.scaleX = scale
-            icon.scaleY = scale
-            val lp = FrameLayout.LayoutParams(baseSize, baseSize).apply {
+            val icon = createAppIcon(activityContext, grid, apps[i], smallSize, null, interactive = false) ?: continue
+            val lp = FrameLayout.LayoutParams(smallSize, smallSize).apply {
                 leftMargin = (i % 2) * (smallSize + gap)
                 topMargin = (i / 2) * (smallSize + gap)
             }
@@ -614,10 +614,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
         icon.callMethodSilently("applyFromApplicationInfo", appInfo)
         icon.callMethodSilently("setTextVisibility", false)
         icon.callMethodSilently("setCenterVertically", false)
-        (icon as? TextView)?.compoundDrawablePadding = 0
-        val iconSize = icon.getFieldSilently("mIconSize") as? Int ?: size
-        val verticalPadding = maxOf(0, (size - iconSize) / 2)
-        icon.setPadding(0, verticalPadding, 0, 0)
+        (icon as? TextView)?.apply {
+            text = ""
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
+            compoundDrawablePadding = 0
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+        }
+        icon.setPadding(0, 0, 0, 0)
 
         if (interactive) {
             (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
@@ -632,8 +638,21 @@ class SmartDrawer(context: Context) : ModPack(context) {
             icon.isLongClickable = false
             icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        icon.layoutParams = ViewGroup.LayoutParams(size, size)
-        return icon
+
+        val iconSize = (icon.getFieldSilently("mIconSize") as? Int)?.takeIf { it > 0 } ?: size
+        val wrapper = FrameLayout(parent.context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        if (iconSize != size) {
+            val scale = size.toFloat() / iconSize.toFloat()
+            icon.pivotX = iconSize / 2f
+            icon.pivotY = iconSize / 2f
+            icon.scaleX = scale
+            icon.scaleY = scale
+        }
+        wrapper.addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        return wrapper
     }
 
     private fun expandCategory(category: Int) {
