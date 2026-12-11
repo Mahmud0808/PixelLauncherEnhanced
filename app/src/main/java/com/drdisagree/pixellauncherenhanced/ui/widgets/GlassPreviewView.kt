@@ -308,6 +308,15 @@ class GlassPreviewView @JvmOverloads constructor(
                     Element(RectF(left + size + gap, centerY - size / 2f, left + totalWidth, centerY + size / 2f), size / 2f, 1)
                 )
             }
+
+            GlassTarget.LOCKSCREEN_NOTIFICATION -> {
+                val cardWidth = width - dp(32f)
+                val cardHeight = dp(68f)
+                val left = dp(16f)
+                listOf(
+                    Element(RectF(left, centerY - cardHeight / 2f, left + cardWidth, centerY + cardHeight / 2f), dp(22f))
+                )
+            }
         }
     }
 
@@ -498,6 +507,24 @@ class GlassPreviewView @JvmOverloads constructor(
                     RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
                     content,
                     0f
+                )
+            }
+
+            GlassTarget.LOCKSCREEN_NOTIFICATION -> {
+                val iconSize = dp(32f)
+                val left = rect.left + dp(16f)
+                linePaint.color = ColorUtils.setAlphaComponent(content, LINE_ALPHA)
+                canvas.drawCircle(left + iconSize / 2f, rect.centerY(), iconSize / 2f, linePaint)
+                val textLeft = left + iconSize + dp(14f)
+                canvas.drawRoundRect(
+                    textLeft, rect.centerY() - dp(12f),
+                    textLeft + dp(120f), rect.centerY() - dp(2f),
+                    dp(5f), dp(5f), linePaint
+                )
+                canvas.drawRoundRect(
+                    textLeft, rect.centerY() + dp(4f),
+                    textLeft + dp(180f), rect.centerY() + dp(12f),
+                    dp(4f), dp(4f), linePaint
                 )
             }
         }

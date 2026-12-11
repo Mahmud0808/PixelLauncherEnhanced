@@ -211,6 +211,9 @@ object Constants {
     const val LOCKSCREEN_SHORTCUT_BACKGROUND = "xposed_lockscreenshortcutbackground"
     const val LOCKSCREEN_SHORTCUT_BLUR_RADIUS = "xposed_lockscreenshortcutblurradius"
     const val LOCKSCREEN_SHORTCUT_BLUR_TINT = "xposed_lockscreenshortcutblurtint"
+    const val LOCKSCREEN_NOTIF_BACKGROUND = "xposed_lockscreennotifbackground"
+    const val LOCKSCREEN_NOTIF_BLUR_RADIUS = "xposed_lockscreennotifblurradius"
+    const val LOCKSCREEN_NOTIF_BLUR_TINT = "xposed_lockscreennotifblurtint"
 
     const val UPDATE_AUTO_CHECK = "update_autocheck"
     const val UPDATE_CACHE = "update_cache"

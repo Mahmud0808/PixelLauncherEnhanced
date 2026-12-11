@@ -243,6 +243,28 @@
                 android:value="lockscreenshortcut" />
         </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.ListPreference
+            android:defaultValue="off"
+            android:dialogTitle="@string/lockscreen_notif_blur_title"
+            android:entries="@array/panel_background_str"
+            android:entryValues="@array/panel_background_value"
+            android:key="xposed_lockscreennotifbackground"
+            android:summary="@string/lockscreen_notif_blur_desc"
+            app:summaryWarning="true"
+            android:title="@string/lockscreen_notif_blur_title"
+            app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+            android:key="glass_editor_link_lockscreennotif"
+            android:summary="@string/glass_editor_link_desc"
+            android:title="@string/glass_editor_link_title"
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.GlassEditor"
+            app:iconSpaceReserved="false">
+            <extra
+                android:name="glass_target"
+                android:value="lockscreennotif" />
+        </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
+
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
     <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory

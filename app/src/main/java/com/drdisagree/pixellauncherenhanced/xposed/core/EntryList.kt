@@ -48,6 +48,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.SearchPillAboveDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ShortcutBadge
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartSpace
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIBackArrow
+import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUILockscreenNotificationBlur
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUILockscreenShortcutBlur
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIUnlockRipple
 import com.drdisagree.pixellauncherenhanced.xposed.mods.TaskbarHandle
@@ -125,6 +126,7 @@ object EntryList {
 
             SYSTEMUI_PACKAGE -> {
                 modPacks.add(SystemUIBackArrow::class.java)
+                modPacks.add(SystemUILockscreenNotificationBlur::class.java)
                 modPacks.add(SystemUILockscreenShortcutBlur::class.java)
                 modPacks.add(SystemUIUnlockRipple::class.java)
             }

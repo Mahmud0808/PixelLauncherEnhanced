@@ -36,6 +36,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_AT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_DARK_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
@@ -139,7 +142,8 @@ object PrefsHelper {
                 (isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)) to SMARTSPACE_BACKGROUND,
                 true to APP_POPUP_BACKGROUND,
                 true to OPTIONS_POPUP_BACKGROUND,
-                true to LOCKSCREEN_SHORTCUT_BACKGROUND
+                true to LOCKSCREEN_SHORTCUT_BACKGROUND,
+                true to LOCKSCREEN_NOTIF_BACKGROUND
             ).any { (shown, pref) -> shown && PanelBackground.supported(getString(pref)) != PanelBackground.OFF }
 
             FOLDER_BACKGROUND_OPACITY,
@@ -196,7 +200,8 @@ object PrefsHelper {
 
             APP_POPUP_BACKGROUND,
             OPTIONS_POPUP_BACKGROUND,
-            LOCKSCREEN_SHORTCUT_BACKGROUND -> true
+            LOCKSCREEN_SHORTCUT_BACKGROUND,
+            LOCKSCREEN_NOTIF_BACKGROUND -> true
 
             APP_POPUP_BLUR_RADIUS,
             APP_POPUP_BLUR_TINT -> PanelBackground.supported(getString(APP_POPUP_BACKGROUND)) != PanelBackground.OFF
@@ -206,6 +211,9 @@ object PrefsHelper {
 
             LOCKSCREEN_SHORTCUT_BLUR_RADIUS,
             LOCKSCREEN_SHORTCUT_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) != PanelBackground.OFF
+
+            LOCKSCREEN_NOTIF_BLUR_RADIUS,
+            LOCKSCREEN_NOTIF_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) != PanelBackground.OFF
 
             SEARCH_BAR_BACKGROUND -> !getBoolean(DESKTOP_SEARCH_BAR) &&
                     !getBoolean(DISABLE_DOCK)
