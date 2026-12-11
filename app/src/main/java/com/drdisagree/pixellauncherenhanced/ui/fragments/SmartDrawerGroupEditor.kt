@@ -5,12 +5,17 @@ import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.MenuProvider
@@ -19,7 +24,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.model.AppInfoModel
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
@@ -33,6 +40,7 @@ import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import java.util.Locale
 
 class SmartDrawerGroupEditor : Fragment() {
@@ -40,6 +48,9 @@ class SmartDrawerGroupEditor : Fragment() {
     private lateinit var binding: FragmentHiddenAppsBinding
     private var groupId: Int = 0
     private var appList: List<AppInfoModel> = emptyList()
+    private var reorderMode = false
+    private lateinit var touchHelper: ItemTouchHelper
+    private var reorderAdapter: ReorderAppAdapter? = null
 
     private val textWatcher = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
@@ -49,7 +60,7 @@ class SmartDrawerGroupEditor : Fragment() {
         override fun afterTextChanged(s: Editable) {
             val query = s.toString().trim()
             binding.clear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
-            showApps(query)
+            if (!reorderMode) showApps(query)
         }
     }
 
@@ -64,6 +75,35 @@ class SmartDrawerGroupEditor : Fragment() {
         updateTitle()
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
 
+        touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0
+        ) {
+            override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+                if (!reorderMode) return 0
+                return super.getMovementFlags(recyclerView, viewHolder)
+            }
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val adapter = reorderAdapter ?: return false
+                adapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                val ordered = reorderAdapter?.items?.map { it.packageName } ?: return
+                SmartDrawerStore.update(groupId) { it.copy(apps = ordered) }
+            }
+        })
+        touchHelper.attachToRecyclerView(binding.recyclerView)
+
         return binding.root
     }
 
@@ -72,6 +112,15 @@ class SmartDrawerGroupEditor : Fragment() {
 
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                val reorderItem = menu.add(Menu.NONE, MENU_REORDER, Menu.NONE, R.string.smart_drawer_reorder_apps)
+                    .setIcon(R.drawable.ic_drag_handle)
+                reorderItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                val tintAttr = if (reorderMode) androidx.appcompat.R.attr.colorPrimary else MaterialR.attr.colorOnSurface
+                MenuItemCompat.setIconTintList(
+                    reorderItem,
+                    ColorStateList.valueOf(MaterialColors.getColor(binding.root, tintAttr))
+                )
+
                 val item = menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.drawer_folders_rename)
                     .setIcon(R.drawable.ic_edit)
                 item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -88,6 +137,11 @@ class SmartDrawerGroupEditor : Fragment() {
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 return when (menuItem.itemId) {
+                    MENU_REORDER -> {
+                        toggleReorderMode()
+                        true
+                    }
+
                     MENU_RENAME -> {
                         rename()
                         true
@@ -117,6 +171,17 @@ class SmartDrawerGroupEditor : Fragment() {
 
         binding.clear.setOnClickListener { binding.search.setText("") }
         loadApps()
+    }
+
+    private fun toggleReorderMode() {
+        reorderMode = !reorderMode
+        requireActivity().invalidateMenu()
+        (binding.search.parent as? View)?.visibility = if (reorderMode) View.GONE else View.VISIBLE
+        if (reorderMode) {
+            showReorderApps()
+        } else {
+            loadApps()
+        }
     }
 
     private fun currentGroup(): DrawerFolder? = SmartDrawerStore.load().firstOrNull { it.id == groupId }
@@ -171,6 +236,7 @@ class SmartDrawerGroupEditor : Fragment() {
             val groups = SmartDrawerStore.load()
             val current = groups.firstOrNull { it.id == groupId }
             val members = current?.apps.orEmpty()
+            val memberOrder = members.withIndex().associate { it.value to it.index }
             val owners = groups.filter { it.id != groupId }
                 .flatMap { group -> group.apps.map { it to group.title } }
                 .toMap()
@@ -179,7 +245,7 @@ class SmartDrawerGroupEditor : Fragment() {
                 HiddenApps.getAllLaunchableApps(emptySet())
                     .distinctBy { it.packageName }
                     .map { app ->
-                        val selected = app.packageName in members
+                        val selected = app.packageName in memberOrder
                         app.copy(
                             isSelected = selected,
                             note = owners[app.packageName]
@@ -187,14 +253,31 @@ class SmartDrawerGroupEditor : Fragment() {
                                 ?.let { getString(R.string.drawer_folders_in, it) }
                         )
                     }
-                    .sortedWith(compareBy<AppInfoModel> { !it.isSelected }.thenBy { it.appName.lowercase() })
+                    .sortedWith(
+                        compareBy<AppInfoModel> { !it.isSelected }
+                            .thenBy { memberOrder[it.packageName] ?: Int.MAX_VALUE }
+                            .thenBy { it.appName.lowercase() }
+                    )
             }
 
             binding.progressBar.visibility = View.GONE
             binding.recyclerView.visibility = View.VISIBLE
             binding.search.addTextChangedListener(textWatcher)
-            showApps(binding.search.text.toString().trim())
+            if (reorderMode) {
+                showReorderApps()
+            } else {
+                showApps(binding.search.text.toString().trim())
+            }
         }
+    }
+
+    private fun showReorderApps() {
+        val members = currentGroup()?.apps.orEmpty()
+        val byPkg = appList.associateBy { it.packageName }
+        val ordered = members.mapNotNull { byPkg[it] }.toMutableList()
+        val adapter = ReorderAppAdapter(ordered) { touchHelper.startDrag(it) }
+        reorderAdapter = adapter
+        binding.recyclerView.adapter = adapter
     }
 
     private fun showApps(query: String) {
@@ -214,9 +297,80 @@ class SmartDrawerGroupEditor : Fragment() {
         }
     }
 
+    private class ReorderAppAdapter(
+        val items: MutableList<AppInfoModel>,
+        private val onStartDrag: (RecyclerView.ViewHolder) -> Unit
+    ) : RecyclerView.Adapter<ReorderAppAdapter.Holder>() {
+
+        class Holder(
+            root: LinearLayout,
+            val icon: ImageView,
+            val title: TextView,
+            val handle: ImageView
+        ) : RecyclerView.ViewHolder(root)
+
+        fun move(from: Int, to: Int) {
+            if (from !in items.indices || to !in items.indices) return
+            Collections.swap(items, from, to)
+            notifyItemMoved(from, to)
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val ctx = parent.context
+            val dp16 = (16 * ctx.resources.displayMetrics.density).toInt()
+            val dp12 = (12 * ctx.resources.displayMetrics.density).toInt()
+            val dp40 = (40 * ctx.resources.displayMetrics.density).toInt()
+            val dp24 = (24 * ctx.resources.displayMetrics.density).toInt()
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp16, dp12, dp16, dp12)
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val icon = ImageView(ctx)
+            row.addView(icon, LinearLayout.LayoutParams(dp40, dp40))
+
+            val title = TextView(ctx).apply {
+                textSize = 16f
+                setTextColor(MaterialColors.getColor(ctx, MaterialR.attr.colorOnSurface, 0))
+            }
+            row.addView(
+                title,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp16
+                }
+            )
+
+            val handle = ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_drag_handle)
+                setColorFilter(MaterialColors.getColor(ctx, MaterialR.attr.colorOnSurfaceVariant, 0))
+            }
+            row.addView(handle, LinearLayout.LayoutParams(dp24, dp24))
+            return Holder(row, icon, title, handle)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val app = items[position]
+            holder.icon.setImageDrawable(app.appIcon)
+            holder.title.text = app.appName
+            holder.handle.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    onStartDrag(holder)
+                }
+                false
+            }
+        }
+    }
+
     companion object {
         const val ARG_GROUP_ID = "group_id"
         private const val MENU_RENAME = 1
         private const val MENU_DELETE = 2
+        private const val MENU_REORDER = 3
     }
 }

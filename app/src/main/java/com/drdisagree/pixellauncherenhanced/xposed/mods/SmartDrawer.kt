@@ -160,14 +160,12 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 if (expanded != null) {
                     val category = categories.firstOrNull { it.id == expanded }
                     if (category != null) {
-                        val allowed = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()).apply {
-                            addAll(category.apps)
-                        }
                         val sub = items.subList(start, end)
-                        val matched = sub.filter { item ->
-                            val info = item?.getFieldSilently("itemInfo")
-                            info != null && info in allowed
+                        val byInfo = IdentityHashMap<Any, Any?>()
+                        sub.forEach { item ->
+                            item?.getFieldSilently("itemInfo")?.let { info -> byInfo[info] = item }
                         }
+                        val matched = category.apps.mapNotNull { byInfo[it] }
                         val headerItem = createAdapterItem(
                             SMART_HEADER_VIEW_TYPE,
                             category.copy(isHeader = true)
@@ -224,14 +222,12 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 if (expanded != null) {
                     val category = categories.firstOrNull { it.id == expanded }
                     if (category != null) {
-                        val allowed = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()).apply {
-                            addAll(category.apps)
-                        }
                         val tail = items.subList(firstAppIndex, items.size)
-                        val matched = tail.filter { item ->
-                            val info = item?.getFieldSilently("itemInfo")
-                            info != null && info in allowed
+                        val byInfo = IdentityHashMap<Any, Any?>()
+                        tail.forEach { item ->
+                            item?.getFieldSilently("itemInfo")?.let { info -> byInfo[info] = item }
                         }
+                        val matched = category.apps.mapNotNull { byInfo[it] }
                         val headerItem = createAdapterItem(
                             SMART_HEADER_VIEW_TYPE,
                             category.copy(isHeader = true)
@@ -512,7 +508,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 val members = folder.apps
                     .flatMap { pkg -> byPkg[pkg].orEmpty() }
                     .filter { excluded.add(it) }
-                    .sortedWith(labelOrder)
                 if (members.isNotEmpty()) {
                     result.add(
                         SmartCategory(

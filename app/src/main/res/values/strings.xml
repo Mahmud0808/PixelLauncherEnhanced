@@ -248,6 +248,7 @@
     <string name="smart_drawer_restart_later">Later</string>
     <string name="smart_drawer_manage_groups_title">Manage app groups</string>
     <string name="smart_drawer_manage_groups_desc">Create, rename, reorder, and edit app boxes</string>
+    <string name="smart_drawer_reorder_apps">Reorder apps</string>
     <string name="smart_drawer_category_games">Games</string>
     <string name="smart_drawer_category_social">Social</string>
     <string name="smart_drawer_category_media">Media</string>
