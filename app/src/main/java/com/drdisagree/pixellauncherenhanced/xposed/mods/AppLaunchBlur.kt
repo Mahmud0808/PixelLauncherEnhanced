@@ -26,14 +26,42 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
     private val blurLayerBuilders: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val blurLayerSurfaces: MutableSet<SurfaceControl> = Collections.newSetFromMap(WeakHashMap())
     private val depthControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
+    private val stateManagers: MutableMap<Any, Any> = WeakHashMap()
+
+    private fun Any.findStateManager(): Any? {
+        stateManagers[this]?.let { return it }
+        (getFieldSilently("mLauncher") ?: getFieldSilently("mActivity"))
+            ?.callMethodSilently("getStateManager")
+            ?.also { stateManagers[this] = it }
+            ?.let { return it }
+        var cls: Class<*>? = this::class.java
+        while (cls != null && cls != Any::class.java) {
+            for (f in cls.declaredFields) {
+                if (f.type.isPrimitive) continue
+                val value = runCatching {
+                    f.isAccessible = true
+                    f.get(this)
+                }.getOrNull() ?: continue
+                value.callMethodSilently("getStateManager")?.let {
+                    stateManagers[this] = it
+                    return it
+                }
+            }
+            cls = cls.superclass
+        }
+        return null
+    }
 
     private fun Any.isOverviewOrAllApps(): Boolean {
-        val stateManager = getFieldSilently("mLauncher")?.callMethodSilently("getStateManager")
-            ?: return false
-        val current = stateManager.callMethodSilently("getState")?.toString().orEmpty()
+        val stateManager = findStateManager() ?: return false
+        val current = (stateManager.getFieldSilently("mState")
+            ?: stateManager.callMethodSilently("getState"))?.toString().orEmpty()
+        val stable = stateManager.getFieldSilently("mCurrentStableState")?.toString().orEmpty()
         val target = stateManager.callMethodSilently("getTargetState")?.toString().orEmpty()
         return current.contains("Overview", ignoreCase = true) ||
             current.contains("AllApps", ignoreCase = true) ||
+            stable.contains("Overview", ignoreCase = true) ||
+            stable.contains("AllApps", ignoreCase = true) ||
             target.contains("Overview", ignoreCase = true) ||
             target.contains("AllApps", ignoreCase = true)
     }
