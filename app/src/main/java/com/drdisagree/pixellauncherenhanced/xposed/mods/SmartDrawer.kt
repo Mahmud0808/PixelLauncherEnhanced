@@ -764,7 +764,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
                 preview.addView(child, lp)
             }
-            animateIn(card, 0L)
+            if (bound == null) animateIn(card, 0L)
             return
         }
 
@@ -802,7 +802,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
             }
             grid.addView(child, lp)
         }
-        if (bound == null) animateIn(card, 0L)
+        card.animate().cancel()
+        card.alpha = 1f
+        card.translationY = 0f
     }
 
     private fun createMiniCluster(
