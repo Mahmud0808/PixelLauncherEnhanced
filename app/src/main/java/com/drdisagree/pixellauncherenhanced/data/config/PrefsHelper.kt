@@ -9,6 +9,9 @@ import androidx.preference.PreferenceGroup
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_ICON_LABELS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_LONG_LABELS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_THEMED_ICONS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_ICONS
@@ -33,6 +36,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_AT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_DARK_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FIXED_RECENTS_BUTTONS_WIDTH
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.GLASS_PERFORMANCE_MODE
@@ -127,7 +133,9 @@ object PrefsHelper {
                 true to SEARCH_BAR_BACKGROUND,
                 searchPillShown() to SEARCH_PILL_BACKGROUND,
                 true to DRAWER_SEARCH_BACKGROUND,
-                (isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)) to SMARTSPACE_BACKGROUND
+                (isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)) to SMARTSPACE_BACKGROUND,
+                true to APP_POPUP_BACKGROUND,
+                true to OPTIONS_POPUP_BACKGROUND
             ).any { (shown, pref) -> shown && PanelBackground.supported(getString(pref)) != PanelBackground.OFF }
 
             FOLDER_BACKGROUND_OPACITY,
@@ -181,6 +189,15 @@ object PrefsHelper {
                     PanelBackground.supported(getString(SEARCH_PILL_BACKGROUND)) != PanelBackground.OFF
 
             SMARTSPACE_BACKGROUND -> isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)
+
+            APP_POPUP_BACKGROUND,
+            OPTIONS_POPUP_BACKGROUND -> true
+
+            APP_POPUP_BLUR_RADIUS,
+            APP_POPUP_BLUR_TINT -> PanelBackground.supported(getString(APP_POPUP_BACKGROUND)) != PanelBackground.OFF
+
+            OPTIONS_POPUP_BLUR_RADIUS,
+            OPTIONS_POPUP_BLUR_TINT -> PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND)) != PanelBackground.OFF
 
             SEARCH_BAR_BACKGROUND -> !getBoolean(DESKTOP_SEARCH_BAR) &&
                     !getBoolean(DISABLE_DOCK)

@@ -47,11 +47,17 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_PADD
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_STYLE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT_COLOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_BAR_BLUR_TINT
@@ -134,6 +140,22 @@ class BlurPanels(context: Context) : ModPack(context) {
     private var smartspaceBlurRadius = 0
     private var smartspaceBlurTint = 0
     private var smartspaceStyle = GlassStyle.DEFAULT
+    private var appPopupGlass = false
+    private var appPopupLiquid = false
+    private var appPopupBlurRadius = 0
+    private var appPopupBlurTint = 0
+    private var appPopupStyle = GlassStyle.DEFAULT
+    private var optionsPopupGlass = false
+    private var optionsPopupLiquid = false
+    private var optionsPopupBlurRadius = 0
+    private var optionsPopupBlurTint = 0
+    private var optionsPopupStyle = GlassStyle.DEFAULT
+    private val popupContainerClass: Class<*>? by lazy {
+        findClass("com.android.launcher3.popup.PopupContainerWithArrow", suppressError = true)
+    }
+    private val optionsPopupClass: Class<*>? by lazy {
+        findClass("com.android.launcher3.views.OptionsPopupView", suppressError = true)
+    }
     private val smartspaceCardClasses: List<Class<*>> by lazy {
         listOfNotNull(
             findClass("com.google.android.systemui.smartspace.BcSmartspaceCard", suppressError = true),
@@ -214,6 +236,18 @@ class BlurPanels(context: Context) : ModPack(context) {
             smartspaceStyle = GlassTarget.SMARTSPACE.readStyle(this::getSliderInt, this::getInt)
             smartspaceBlurRadius = getSliderInt(SMARTSPACE_BLUR_RADIUS, DEFAULT_BLUR)
             smartspaceBlurTint = getSliderInt(SMARTSPACE_BLUR_TINT, DEFAULT_TINT)
+            val appPopupBackground = PanelBackground.supported(getString(APP_POPUP_BACKGROUND, BACKGROUND_OFF))
+            appPopupGlass = appPopupBackground != BACKGROUND_OFF
+            appPopupLiquid = appPopupBackground == BACKGROUND_LIQUID
+            appPopupStyle = GlassTarget.APP_POPUP.readStyle(this::getSliderInt, this::getInt)
+            appPopupBlurRadius = getSliderInt(APP_POPUP_BLUR_RADIUS, DEFAULT_BLUR)
+            appPopupBlurTint = getSliderInt(APP_POPUP_BLUR_TINT, DEFAULT_TINT)
+            val optionsPopupBackground = PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND, BACKGROUND_OFF))
+            optionsPopupGlass = optionsPopupBackground != BACKGROUND_OFF
+            optionsPopupLiquid = optionsPopupBackground == BACKGROUND_LIQUID
+            optionsPopupStyle = GlassTarget.OPTIONS_POPUP.readStyle(this::getSliderInt, this::getInt)
+            optionsPopupBlurRadius = getSliderInt(OPTIONS_POPUP_BLUR_RADIUS, DEFAULT_BLUR)
+            optionsPopupBlurTint = getSliderInt(OPTIONS_POPUP_BLUR_TINT, DEFAULT_TINT)
         }
 
         when (key.firstOrNull()) {
@@ -240,6 +274,12 @@ class BlurPanels(context: Context) : ModPack(context) {
             SMARTSPACE_BACKGROUND,
             SMARTSPACE_BLUR_RADIUS,
             SMARTSPACE_BLUR_TINT,
+            APP_POPUP_BACKGROUND,
+            APP_POPUP_BLUR_RADIUS,
+            APP_POPUP_BLUR_TINT,
+            OPTIONS_POPUP_BACKGROUND,
+            OPTIONS_POPUP_BLUR_RADIUS,
+            OPTIONS_POPUP_BLUR_TINT,
             in PANEL_STYLE_KEYS -> hosts.toList().forEach {
                 it.post {
                     it.background?.invalidateSelf()
@@ -454,6 +494,27 @@ class BlurPanels(context: Context) : ModPack(context) {
                 val widget = param.thisObject as ViewGroup
                 if (widget.isWidgetHost()) widget.onWidgetLayout()
             }
+
+        findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
+            .hookMethod("assignMarginsAndBackgrounds")
+            .suppressError()
+            .runAfter { param ->
+                val popup = param.thisObject as? ViewGroup ?: return@runAfter
+                val isOptions = optionsPopupClass?.isInstance(popup) == true
+                val isAppPopup = !isOptions && popupContainerClass?.isInstance(popup) == true
+                if (!isOptions && !isAppPopup) return@runAfter
+
+                val container = param.args.getOrNull(0) as? ViewGroup ?: return@runAfter
+                val arrow = popup.getFieldSilently("mArrow") as? View
+                val active = if (isOptions) optionsPopupGlass else appPopupGlass
+                arrow?.alpha = if (active) 0f else 1f
+
+                for (i in 0 until container.childCount) {
+                    val child = container.getChildAt(i) ?: continue
+                    if (child === arrow || child.visibility != View.VISIBLE || child.background == null) continue
+                    child.installPopupItemPanel(isOptions)
+                }
+            }
     }
 
     private fun ViewGroup.onWidgetLayout() {
@@ -634,6 +695,69 @@ class BlurPanels(context: Context) : ModPack(context) {
         } finally {
             installingSearchPanel = false
         }
+    }
+
+    private fun View.installPopupItemPanel(isOptions: Boolean) {
+        val original = background ?: return
+        if (original.hasBlurPanel()) return
+        val color = original.blendedFill()
+        hosts.add(this)
+
+        val shown = object : DrawableWrapper(original) {
+            override fun draw(canvas: Canvas) {
+                val active = if (isOptions) optionsPopupGlass else appPopupGlass
+                if (!active) super.draw(canvas)
+            }
+        }
+        val glass = BlurPanelDrawable(shown, onShown = { panel().refreshSoon() }) { canvas ->
+            val active = if (isOptions) optionsPopupGlass else appPopupGlass
+            if (!active || width <= 0 || height <= 0) return@BlurPanelDrawable
+            val alpha = original.alpha / 255f
+            if (alpha <= 0f) return@BlurPanelDrawable
+
+            val liquid = if (isOptions) optionsPopupLiquid else appPopupLiquid
+            val style = if (isOptions) optionsPopupStyle else appPopupStyle
+            val blurDp = if (isOptions) optionsPopupBlurRadius else appPopupBlurRadius
+            val tintPercent = if (isOptions) optionsPopupBlurTint else appPopupBlurTint
+
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            val radii = (original as? GradientDrawable)?.let { gd ->
+                runCatching { gd.cornerRadii }.getOrNull()?.takeIf { it.size == 8 }
+            }
+            val defaultCorner = 16.dp(this)
+            val topCorner = radii?.get(0) ?: original.outlineRadius() ?: defaultCorner
+            val bottomCorner = radii?.get(4) ?: topCorner
+            val tintColor = color?.let {
+                ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
+            } ?: tint(tintPercent)
+            val blurRadius = blurDp.dp(this)
+
+            if (WallpaperGlass.draw(
+                    host = this,
+                    canvas = canvas,
+                    rect = rect,
+                    corner = topCorner,
+                    bottomCorner = bottomCorner,
+                    blurRadius = blurRadius,
+                    tintColor = tintColor,
+                    alpha = alpha,
+                    liquid = liquid,
+                    style = style
+                )
+            ) return@BlurPanelDrawable
+
+            panel().draw(
+                canvas = canvas,
+                rect = rect,
+                cornerRadius = topCorner,
+                blurRadius = blurRadius,
+                tintColor = tintColor,
+                outline = style.takeUnless { liquid },
+                cornerRadii = radii,
+                opacity = alpha
+            )
+        }
+        background = glass
     }
 
     private fun View.isSmartspaceBackground(): Boolean {
@@ -1903,7 +2027,9 @@ class BlurPanels(context: Context) : ModPack(context) {
             GlassTarget.SEARCH_BAR,
             GlassTarget.SEARCH_PILL,
             GlassTarget.DRAWER_SEARCH,
-            GlassTarget.SMARTSPACE
+            GlassTarget.SMARTSPACE,
+            GlassTarget.APP_POPUP,
+            GlassTarget.OPTIONS_POPUP
         ).flatMap { it.styleKeys }
     }
 }

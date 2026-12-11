@@ -235,6 +235,11 @@
     <string name="disable_unlock_ripple_desc">Disable the SystemUI light ripple effect when unlocking (requires SystemUI scope)</string>
     <string name="smart_drawer_reset_on_close_title">Reset to main drawer on close</string>
     <string name="smart_drawer_reset_on_close_desc">Return to the main app groups when closing the app drawer from a submenu</string>
+    <string name="section_popups_title">Popups</string>
+    <string name="app_popup_background_title">App menu background</string>
+    <string name="app_popup_background_desc">Customize app long-press popup menu background</string>
+    <string name="options_popup_background_title">Home options menu background</string>
+    <string name="options_popup_background_desc">Customize home screen empty space options menu background</string>
     <string name="smart_drawer_title">Smart app grouping</string>
     <string name="smart_drawer_desc">Group apps by category in the app drawer</string>
     <string name="smart_drawer_groups_category">App groups</string>

@@ -284,6 +284,19 @@ class GlassPreviewView @JvmOverloads constructor(
                 val height = dp(72f)
                 listOf(Element(RectF(dp(16f), centerY - height / 2f, width - dp(16f), centerY + height / 2f), dp(24f)))
             }
+
+            GlassTarget.APP_POPUP, GlassTarget.OPTIONS_POPUP -> {
+                val rowWidth = dp(200f)
+                val rowHeight = dp(44f)
+                val gap = dp(3f)
+                val left = (width - rowWidth) / 2f
+                val top = centerY - (rowHeight * 3f + gap * 2f) / 2f
+                listOf(
+                    Element(RectF(left, top, left + rowWidth, top + rowHeight), dp(16f), 0),
+                    Element(RectF(left, top + rowHeight + gap, left + rowWidth, top + rowHeight * 2f + gap), dp(8f), 1),
+                    Element(RectF(left, top + (rowHeight + gap) * 2f, left + rowWidth, top + rowHeight * 3f + gap * 2f), dp(16f), 2)
+                )
+            }
         }
     }
 
@@ -449,6 +462,19 @@ class GlassPreviewView @JvmOverloads constructor(
                     rect.left + dp(24f), rect.centerY() - dp(6f),
                     rect.left + dp(144f), rect.centerY() + dp(6f),
                     dp(6f), dp(6f), linePaint
+                )
+            }
+
+            GlassTarget.APP_POPUP, GlassTarget.OPTIONS_POPUP -> {
+                val size = dp(20f)
+                val left = rect.left + dp(16f)
+                val icon = monoGlyphs.getOrNull(element.index)
+                drawGlyph(canvas, icon, RectF(left, rect.centerY() - size / 2f, left + size, rect.centerY() + size / 2f), content, 0f)
+                linePaint.color = ColorUtils.setAlphaComponent(content, LINE_ALPHA)
+                canvas.drawRoundRect(
+                    left + size + dp(14f), rect.centerY() - dp(5f),
+                    left + size + dp(120f), rect.centerY() + dp(5f),
+                    dp(5f), dp(5f), linePaint
                 )
             }
         }
