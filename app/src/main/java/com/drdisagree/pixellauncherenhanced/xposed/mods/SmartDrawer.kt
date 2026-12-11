@@ -523,6 +523,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     )
                 }
             }
+            return result
         }
 
         val pm = mContext.packageManager
@@ -537,20 +538,13 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }
         buckets.entries.forEach { (cat, list) ->
             if (list.isEmpty()) return@forEach
-            val title = categoryTitle(cat)
-            val existingIdx = result.indexOfFirst { !it.isRow && it.title.equals(title, ignoreCase = true) }
-            if (existingIdx >= 0) {
-                val existing = result[existingIdx]
-                result[existingIdx] = existing.copy(apps = (existing.apps + list).sortedWith(labelOrder))
-            } else {
-                result.add(
-                    SmartCategory(
-                        id = "cat:$cat",
-                        title = title,
-                        apps = list.sortedWith(labelOrder)
-                    )
+            result.add(
+                SmartCategory(
+                    id = "cat:$cat",
+                    title = categoryTitle(cat),
+                    apps = list.sortedWith(labelOrder)
                 )
-            }
+            )
         }
         return result
     }

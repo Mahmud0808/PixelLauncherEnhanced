@@ -1,16 +1,6 @@
 package com.drdisagree.pixellauncherenhanced.ui.fragments
 
-import android.content.pm.ApplicationInfo.CATEGORY_AUDIO
-import android.content.pm.ApplicationInfo.CATEGORY_GAME
-import android.content.pm.ApplicationInfo.CATEGORY_IMAGE
-import android.content.pm.ApplicationInfo.CATEGORY_MAPS
-import android.content.pm.ApplicationInfo.CATEGORY_NEWS
-import android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY
-import android.content.pm.ApplicationInfo.CATEGORY_SOCIAL
-import android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED
-import android.content.pm.ApplicationInfo.CATEGORY_VIDEO
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Process
 import android.widget.ArrayAdapter
@@ -20,18 +10,15 @@ import android.widget.ListView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
-import androidx.preference.PreferenceCategory
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
-import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.ui.base.ControlledPreferenceFragmentCompat
-import com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
 import com.drdisagree.pixellauncherenhanced.utils.LauncherUtils.restartLauncher
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.dpToPx
+import com.drdisagree.pixellauncherenhanced.utils.SmartDrawerStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,8 +42,6 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
     override val themeResource: Int
         get() = R.style.PrefsThemeCollapsingToolbar
 
-    private val dynamicGroupPrefs = mutableListOf<Preference>()
-
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
 
@@ -75,20 +60,12 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
             }
         }
 
-        findPreference<Preference>("smart_drawer_add_group")?.setOnPreferenceClickListener {
-            openGroupEditor(null)
-            true
-        }
-
         findPreference<Preference>("smart_drawer_reset_groups")?.setOnPreferenceClickListener {
-            seedAutoGroups(force = true)
+            val ctx = context ?: return@setOnPreferenceClickListener true
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(ctx, force = true) }
+            }
             true
-        }
-
-        if (RPrefs.getString(SMART_DRAWER_GROUPS, null).isNullOrBlank()) {
-            seedAutoGroups(force = false)
-        } else {
-            refreshGroupList()
         }
     }
 
@@ -124,136 +101,9 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
             .sortedBy { it.second.lowercase() }
     }
 
-    private fun seedAutoGroups(force: Boolean) {
-        val ctx = context ?: return
-        val pm = ctx.packageManager
-        lifecycleScope.launch {
-            val autoGroups = withContext(Dispatchers.IO) {
-                if (!force && !RPrefs.getString(SMART_DRAWER_GROUPS, null).isNullOrBlank()) {
-                    return@withContext null
-                }
-                val buckets = LinkedHashMap<Int, MutableList<String>>().apply {
-                    CATEGORY_ORDER.forEach { put(it, mutableListOf()) }
-                }
-                loadInstalledLauncherApps().forEach { (pkg, _) ->
-                    val cat = resolveCategory(pm, pkg)
-                    buckets.getOrPut(cat) { mutableListOf() }.add(pkg)
-                }
-
-                var nextId = 1
-                buckets.entries.mapNotNull { (cat, pkgs) ->
-                    if (pkgs.isEmpty()) null else DrawerFolder(id = nextId++, title = categoryTitle(cat), apps = pkgs)
-                }
-            }
-            if (!isAdded) return@launch
-            if (autoGroups != null) {
-                saveGroups(autoGroups)
-            } else {
-                refreshGroupList()
-            }
-        }
-    }
-
-    private fun resolveCategory(pm: PackageManager, pkg: String): Int = runCatching {
-        when (val cat = pm.getApplicationInfo(pkg, 0).category) {
-            CATEGORY_AUDIO, CATEGORY_VIDEO, CATEGORY_IMAGE -> CATEGORY_VIDEO
-            CATEGORY_GAME, CATEGORY_MAPS, CATEGORY_NEWS, CATEGORY_PRODUCTIVITY, CATEGORY_SOCIAL -> cat
-            else -> CATEGORY_UNDEFINED
-        }
-    }.getOrDefault(CATEGORY_UNDEFINED)
-
-    private fun categoryTitle(category: Int): String = getString(
-        when (category) {
-            CATEGORY_GAME -> R.string.smart_drawer_category_games
-            CATEGORY_SOCIAL -> R.string.smart_drawer_category_social
-            CATEGORY_VIDEO -> R.string.smart_drawer_category_media
-            CATEGORY_NEWS -> R.string.smart_drawer_category_news
-            CATEGORY_MAPS -> R.string.smart_drawer_category_travel
-            CATEGORY_PRODUCTIVITY -> R.string.smart_drawer_category_productivity
-            else -> R.string.smart_drawer_category_other
-        }
-    )
-
-    private fun loadGroups(): List<DrawerFolder> =
-        DrawerFolder.parse(RPrefs.getString(SMART_DRAWER_GROUPS, null))
-
-    private fun saveGroups(groups: List<DrawerFolder>) {
-        RPrefs.putString(SMART_DRAWER_GROUPS, DrawerFolder.serialize(groups))
-        refreshGroupList()
-    }
-
-    private fun refreshGroupList() {
-        val category = findPreference<PreferenceCategory>("smart_drawer_groups_category") ?: return
-        dynamicGroupPrefs.forEach { category.removePreference(it) }
-        dynamicGroupPrefs.clear()
-
-        loadGroups().forEach { group ->
-            val pref = PreferenceMenu(requireContext()).apply {
-                key = "smart_drawer_group_${group.id}"
-                title = group.title
-                summary = getString(R.string.smart_drawer_app_count, group.apps.size)
-                isIconSpaceReserved = false
-                setOnPreferenceClickListener {
-                    openGroupEditor(group)
-                    true
-                }
-            }
-            category.addPreference(pref)
-            dynamicGroupPrefs.add(pref)
-        }
-    }
-
     private fun openPinnedPicker() {
-        val currentPinned = parsePinnedApps(RPrefs.getString(SMART_DRAWER_PINNED_APPS, null))
-        showSearchableAppPicker(
-            dialogTitle = getString(R.string.smart_drawer_pinned_select_title),
-            initialName = null,
-            initialSelected = currentPinned,
-            showDelete = false,
-            onDelete = null
-        ) { _, selected ->
-            RPrefs.putString(SMART_DRAWER_PINNED_APPS, JSONArray(selected).toString())
-            findPreference<Preference>(SMART_DRAWER_PINNED_APPS)?.updatePinnedSummary()
-        }
-    }
-
-    private fun openGroupEditor(existing: DrawerFolder?) {
-        showSearchableAppPicker(
-            dialogTitle = getString(
-                if (existing == null) R.string.smart_drawer_add_group_title else R.string.smart_drawer_edit_group
-            ),
-            initialName = existing?.title.orEmpty(),
-            initialSelected = existing?.apps.orEmpty(),
-            showDelete = existing != null,
-            onDelete = {
-                if (existing != null) {
-                    saveGroups(loadGroups().filterNot { it.id == existing.id })
-                }
-            }
-        ) { name, selected ->
-            if (name.isEmpty() || selected.isEmpty()) return@showSearchableAppPicker
-            val current = loadGroups().toMutableList()
-            if (existing == null) {
-                val nextId = (current.maxOfOrNull { it.id } ?: 0) + 1
-                current.add(DrawerFolder(id = nextId, title = name, apps = selected))
-            } else {
-                val idx = current.indexOfFirst { it.id == existing.id }
-                val updated = existing.copy(title = name, apps = selected)
-                if (idx >= 0) current[idx] = updated else current.add(updated)
-            }
-            saveGroups(current)
-        }
-    }
-
-    private fun showSearchableAppPicker(
-        dialogTitle: String,
-        initialName: String?,
-        initialSelected: List<String>,
-        showDelete: Boolean,
-        onDelete: (() -> Unit)?,
-        onSave: (String, List<String>) -> Unit
-    ) {
         val ctx = requireContext()
+        val initialSelected = parsePinnedApps(RPrefs.getString(SMART_DRAWER_PINNED_APPS, null))
         lifecycleScope.launch {
             val installedApps = withContext(Dispatchers.IO) { loadInstalledLauncherApps() }
             if (!isAdded) return@launch
@@ -266,14 +116,6 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(pad, dpToPx(8), pad, 0)
             }
-
-            val nameInput = if (initialName != null) {
-                EditText(ctx).apply {
-                    hint = getString(R.string.smart_drawer_group_name_hint)
-                    setText(initialName)
-                    setSingleLine()
-                }.also { root.addView(it) }
-            } else null
 
             val searchInput = EditText(ctx).apply {
                 hint = getString(R.string.smart_drawer_search_apps_hint)
@@ -318,35 +160,20 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(340))
             )
 
-            val builder = MaterialAlertDialogBuilder(ctx)
-                .setTitle(dialogTitle)
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.smart_drawer_pinned_select_title)
                 .setView(root)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    val name = nameInput?.text?.toString()?.trim().orEmpty()
                     val orderedApps = installedApps.map { it.first }.filter { it in selected }
-                    onSave(name, orderedApps)
+                    RPrefs.putString(SMART_DRAWER_PINNED_APPS, JSONArray(orderedApps).toString())
+                    findPreference<Preference>(SMART_DRAWER_PINNED_APPS)?.updatePinnedSummary()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-
-            if (showDelete && onDelete != null) {
-                builder.setNeutralButton(R.string.smart_drawer_delete_group) { _, _ -> onDelete() }
-            }
-
-            builder.show()
+                .show()
         }
     }
 
     companion object {
-        private val CATEGORY_ORDER = intArrayOf(
-            CATEGORY_GAME,
-            CATEGORY_SOCIAL,
-            CATEGORY_VIDEO,
-            CATEGORY_PRODUCTIVITY,
-            CATEGORY_NEWS,
-            CATEGORY_MAPS,
-            CATEGORY_UNDEFINED
-        )
-
         fun parsePinnedApps(json: String?): List<String> = runCatching {
             val array = JSONArray(json ?: "[]")
             (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.distinct()

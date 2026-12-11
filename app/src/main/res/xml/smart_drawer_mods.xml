@@ -55,9 +55,10 @@
         app:iconSpaceReserved="false">
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
-            android:key="smart_drawer_add_group"
-            android:summary="@string/smart_drawer_add_group_desc"
-            android:title="@string/smart_drawer_add_group_title"
+            android:key="smart_drawer_manage_groups"
+            android:summary="@string/smart_drawer_manage_groups_desc"
+            android:title="@string/smart_drawer_manage_groups_title"
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.SmartDrawerGroups"
             app:iconSpaceReserved="false" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
