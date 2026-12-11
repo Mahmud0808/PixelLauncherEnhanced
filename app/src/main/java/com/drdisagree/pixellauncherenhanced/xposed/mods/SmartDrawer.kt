@@ -697,7 +697,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
     private fun applyCardBackground(card: LinearLayout) {
         val ctx = card.context
-        val textColor = resolveAttrColor(ctx, android.R.attr.textColorPrimary, Color.WHITE)
         val baseColor = resolveAttrColor(
             ctx,
             ctx.resources.getIdentifier("allappsHeaderProtectionColor", "attr", ctx.packageName),
@@ -709,9 +708,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.background = GradientDrawable().apply {
             setColor(bgColor)
             cornerRadius = dp(ctx, CARD_RADIUS_DP).toFloat()
-            if (windowBlur) {
-                setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(textColor, 24))
-            }
         }
     }
 
