@@ -187,6 +187,8 @@ object Constants {
     const val FIXED_GESTURE_PILL = "xposed_fixedgesturepill"
     const val SMART_DRAWER_ENABLED = "xposed_smartdrawerenabled"
     const val SMART_DRAWER_GROUPS = "xposed_smartdrawergroups"
+    const val SMART_DRAWER_PINNED_ENABLED = "xposed_smartdrawerpinned"
+    const val SMART_DRAWER_PINNED_APPS = "xposed_smartdrawerpinnedapps"
     const val QUICK_LAUNCH = "xposed_quicklaunch"
     const val PREVENT_WALLPAPER_DIMMING_RESTART = "xposed_preventwallpaperdimmingrestart"
     const val GLASS_PERFORMANCE_MODE = "xposed_glassperformancemode"

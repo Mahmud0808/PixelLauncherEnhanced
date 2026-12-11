@@ -33,7 +33,10 @@ import androidx.core.content.res.ResourcesCompat
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
+import com.drdisagree.pixellauncherenhanced.ui.fragments.SmartDrawerSettings
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime.modRes
@@ -59,19 +62,23 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val id: String,
         val title: String,
         val apps: List<Any>,
-        val isHeader: Boolean = false
+        val isHeader: Boolean = false,
+        val isRow: Boolean = false
     ) {
         val components: List<ComponentName?> = apps.map { it.getFieldSilently("componentName") as? ComponentName }
 
         fun sameContent(other: SmartCategory): Boolean =
             id == other.id &&
                 isHeader == other.isHeader &&
+                isRow == other.isRow &&
                 title == other.title &&
                 components == other.components
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var enabled = false
+    private var pinnedEnabled = false
+    private var pinnedPackages: List<String> = emptyList()
     private var customGroups: List<DrawerFolder> = emptyList()
     private var expandedCategory: String? = null
     private val appLists: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
@@ -88,12 +95,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(SMART_DRAWER_ENABLED, false)
+            pinnedEnabled = getBoolean(SMART_DRAWER_PINNED_ENABLED, false)
+            pinnedPackages = SmartDrawerSettings.parsePinnedApps(getString(SMART_DRAWER_PINNED_APPS, null))
             customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
         }
         if (!enabled) expandedCategory = null
 
         when (key.firstOrNull()) {
             SMART_DRAWER_ENABLED,
+            SMART_DRAWER_PINNED_ENABLED,
+            SMART_DRAWER_PINNED_APPS,
             SMART_DRAWER_GROUPS -> mainHandler.post { refreshLists() }
         }
     }
@@ -169,7 +180,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
 
                 val cardItems = categories.mapNotNull { category ->
-                    createAdapterItem(SMART_CARD_VIEW_TYPE, category)
+                    val vt = if (category.isRow) SMART_ROW_VIEW_TYPE else SMART_CARD_VIEW_TYPE
+                    createAdapterItem(vt, category)
                 }
                 if (cardItems.isEmpty()) return@runAfter
 
@@ -231,7 +243,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
 
                 val cardItems = categories.mapNotNull { category ->
-                    createAdapterItem(SMART_CARD_VIEW_TYPE, category)
+                    val vt = if (category.isRow) SMART_ROW_VIEW_TYPE else SMART_CARD_VIEW_TYPE
+                    createAdapterItem(vt, category)
                 }
                 if (cardItems.isEmpty()) return@runAfter
 
@@ -251,11 +264,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .runBefore { param ->
                 val viewType = param.args.getOrNull(1) as? Int ?: return@runBefore
                 val isCard = viewType and SMART_CARD_VIEW_TYPE != 0
+                val isRow = viewType and SMART_ROW_VIEW_TYPE != 0
                 val isHeader = viewType and SMART_HEADER_VIEW_TYPE != 0
-                if (!isCard && !isHeader) return@runBefore
+                if (!isCard && !isRow && !isHeader) return@runBefore
 
                 val parent = param.args[0] as? ViewGroup ?: return@runBefore
-                val view = if (isHeader) createHeaderView(parent) else createCardView(parent)
+                val view = when {
+                    isHeader -> createHeaderView(parent)
+                    isRow -> createCardView(parent, rowCard = true)
+                    else -> createCardView(parent, rowCard = false)
+                }
                 val holder = runCatching {
                     param.invokeOriginal(param.thisObject, parent, iconViewType)
                         ?.takeIf { it.replaceItemView(view) }
@@ -352,6 +370,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
                 when {
                     viewType and SMART_HEADER_VIEW_TYPE != 0 -> param.result = totalSpans
+                    viewType and SMART_ROW_VIEW_TYPE != 0 -> param.result = totalSpans
                     viewType and SMART_CARD_VIEW_TYPE != 0 -> param.result = (totalSpans / 2).coerceAtLeast(1)
                 }
             }
@@ -467,9 +486,25 @@ class SmartDrawer(context: Context) : ModPack(context) {
     private fun groupApps(apps: List<Any>): List<SmartCategory> {
         val result = mutableListOf<SmartCategory>()
         val excluded = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
+        val byPkg = apps.groupBy { (it.getFieldSilently("componentName") as? ComponentName)?.packageName }
+
+        if (pinnedEnabled && pinnedPackages.isNotEmpty()) {
+            val pinnedMembers = pinnedPackages
+                .flatMap { pkg -> byPkg[pkg].orEmpty() }
+                .filter { excluded.add(it) }
+            if (pinnedMembers.isNotEmpty()) {
+                result.add(
+                    SmartCategory(
+                        id = "pinned",
+                        title = modRes.getString(R.string.smart_drawer_pinned_title),
+                        apps = pinnedMembers,
+                        isRow = true
+                    )
+                )
+            }
+        }
 
         if (customGroups.isNotEmpty()) {
-            val byPkg = apps.groupBy { (it.getFieldSilently("componentName") as? ComponentName)?.packageName }
             customGroups.forEach { folder ->
                 val members = folder.apps
                     .flatMap { pkg -> byPkg[pkg].orEmpty() }
@@ -498,11 +533,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
             buckets.getOrPut(cat) { mutableListOf() }.add(app)
         }
         buckets.entries.forEach { (cat, list) ->
-            if (list.isNotEmpty()) {
+            if (list.isEmpty()) return@forEach
+            val title = categoryTitle(cat)
+            val existingIdx = result.indexOfFirst { !it.isRow && it.title.equals(title, ignoreCase = true) }
+            if (existingIdx >= 0) {
+                val existing = result[existingIdx]
+                result[existingIdx] = existing.copy(apps = (existing.apps + list).sortedWith(labelOrder))
+            } else {
                 result.add(
                     SmartCategory(
                         id = "cat:$cat",
-                        title = categoryTitle(cat),
+                        title = title,
                         apps = list.sortedWith(labelOrder)
                     )
                 )
@@ -615,7 +656,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         animateIn(header, 0L)
     }
 
-    private fun createCardView(parent: ViewGroup): LinearLayout {
+    private fun createCardView(parent: ViewGroup, rowCard: Boolean = false): LinearLayout {
         val ctx = parent.context
         val margin = dp(parent, 6)
         val padding = dp(parent, CARD_PADDING_DP)
@@ -634,7 +675,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 cornerRadius = dp(parent, CARD_RADIUS_DP).toFloat()
             }
             clipToOutline = true
-            minimumHeight = dp(parent, 196)
+            minimumHeight = dp(parent, if (rowCard) 132 else 196)
             layoutParams = ViewGroup.MarginLayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -654,8 +695,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
             )
 
             val previewContainer = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
+                orientation = if (rowCard) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                gravity = if (rowCard) Gravity.CENTER_VERTICAL else Gravity.CENTER_HORIZONTAL
                 clipChildren = false
                 clipToPadding = false
             }
@@ -686,15 +727,37 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.contentDescription = category.title
         preview.removeAllViews()
 
+        val apps = category.apps
+        val gap = dp(card, CARD_GAP_DP)
+        val screenWidth = card.resources.displayMetrics.widthPixels
+
+        if (category.isRow) {
+            titleView.setOnClickListener(null)
+            preview.setOnClickListener(null)
+            card.setOnClickListener(null)
+            card.isClickable = false
+            val rowInnerWidth = (screenWidth - dp(card, 24) - dp(card, 12) - dp(card, CARD_PADDING_DP) * 2)
+                .coerceAtLeast(dp(card, 120))
+            val maxRowCell = ((rowInnerWidth - gap * 3) / 4).coerceAtLeast(dp(card, 36))
+            val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxRowCell
+            val cell = minOf(sampleIconSize, maxRowCell)
+            for (i in 0 until minOf(apps.size, 4)) {
+                val child = createAppIcon(activityContext, preview, apps[i], cell, focusListener) ?: continue
+                val lp = LinearLayout.LayoutParams(cell, cell).apply {
+                    if (i != 0) marginStart = gap
+                }
+                preview.addView(child, lp)
+            }
+            animateIn(card, 0L)
+            return
+        }
+
         val expandClick = View.OnClickListener { expandCategory(category.id) }
         titleView.setOnClickListener(expandClick)
         preview.setOnClickListener(expandClick)
         card.setOnClickListener(null)
         card.isClickable = false
 
-        val apps = category.apps
-        val gap = dp(card, CARD_GAP_DP)
-        val screenWidth = card.resources.displayMetrics.widthPixels
         val cardWidth = (screenWidth - dp(card, 24)) / 2 - dp(card, 12)
         val cardInnerWidth = (cardWidth - dp(card, CARD_PADDING_DP) * 2).coerceAtLeast(dp(card, 80))
         val maxCell = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 36))
@@ -932,7 +995,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val DEFAULT_ICON_VIEW_TYPE = 1 shl 1
         private const val SMART_CARD_VIEW_TYPE = 1 shl 28
         private const val SMART_HEADER_VIEW_TYPE = 1 shl 27
-        private const val SMART_VIEW_TYPE_MASK = SMART_CARD_VIEW_TYPE or SMART_HEADER_VIEW_TYPE
+        private const val SMART_ROW_VIEW_TYPE = 1 shl 26
+        private const val SMART_VIEW_TYPE_MASK =
+            SMART_CARD_VIEW_TYPE or SMART_HEADER_VIEW_TYPE or SMART_ROW_VIEW_TYPE
         private const val SMART_CATEGORY = "pleSmartCategory"
         private const val HEADER_TITLE_VIEW = "pleSmartHeaderTitle"
         private const val HEADER_COUNT_VIEW = "pleSmartHeaderCount"
