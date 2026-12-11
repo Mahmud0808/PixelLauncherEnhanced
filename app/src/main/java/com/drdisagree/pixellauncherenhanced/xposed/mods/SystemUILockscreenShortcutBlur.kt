@@ -9,7 +9,6 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
@@ -18,7 +17,6 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHO
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
-import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
@@ -126,10 +124,6 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
         private var blurDrawable: Drawable? = null
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-        }
-        private val circleRect = RectF()
         private var currentAlpha = 255
 
         override fun draw(canvas: Canvas) {
@@ -190,35 +184,6 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                 fillPaint.color = fillColor
                 canvas.drawCircle(cx, cy, radius, fillPaint)
             }
-
-            circleRect.set(
-                bounds.left.toFloat(),
-                bounds.top.toFloat(),
-                bounds.right.toFloat(),
-                bounds.bottom.toFloat()
-            )
-            if (liquid) {
-                val rimStrength = style.rim.coerceIn(0f, 2f)
-                if (rimStrength > 0f) {
-                    val strokeWidth = (1.1f * density * rimStrength).coerceAtLeast(0.5f)
-                    val rimAlpha = ((if (isNight) 68 else 92) * rimStrength * opacity).roundToInt().coerceIn(0, 255)
-                    rimPaint.strokeWidth = strokeWidth
-                    rimPaint.color = ColorUtils.setAlphaComponent(style.outlineColor, rimAlpha)
-                    val inset = strokeWidth / 2f
-                    circleRect.inset(inset, inset)
-                    canvas.drawOval(circleRect, rimPaint)
-                }
-            } else {
-                GlassShader.drawOutline(
-                    canvas = canvas,
-                    rect = circleRect,
-                    corner = radius,
-                    bottomCorner = radius,
-                    style = style,
-                    alpha = opacity,
-                    density = density
-                )
-            }
         }
 
         override fun setAlpha(alpha: Int) {
@@ -229,7 +194,6 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
         override fun setColorFilter(colorFilter: ColorFilter?) {
             fillPaint.colorFilter = colorFilter
-            rimPaint.colorFilter = colorFilter
             original?.colorFilter = colorFilter
             invalidateSelf()
         }
