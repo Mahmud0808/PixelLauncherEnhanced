@@ -15,6 +15,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGRO
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_BLUR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_TINT
@@ -46,7 +49,8 @@ enum class GlassTarget(
     DRAWER_SEARCH("drawersearch", DRAWER_SEARCH_BACKGROUND, DRAWER_SEARCH_BLUR_RADIUS, DRAWER_SEARCH_BLUR_TINT),
     SMARTSPACE("smartspace", SMARTSPACE_BACKGROUND, SMARTSPACE_BLUR_RADIUS, SMARTSPACE_BLUR_TINT),
     APP_POPUP("apppopup", APP_POPUP_BACKGROUND, APP_POPUP_BLUR_RADIUS, APP_POPUP_BLUR_TINT),
-    OPTIONS_POPUP("optionspopup", OPTIONS_POPUP_BACKGROUND, OPTIONS_POPUP_BLUR_RADIUS, OPTIONS_POPUP_BLUR_TINT);
+    OPTIONS_POPUP("optionspopup", OPTIONS_POPUP_BACKGROUND, OPTIONS_POPUP_BLUR_RADIUS, OPTIONS_POPUP_BLUR_TINT),
+    LOCKSCREEN_SHORTCUT("lockscreenshortcut", LOCKSCREEN_SHORTCUT_BACKGROUND, LOCKSCREEN_SHORTCUT_BLUR_RADIUS, LOCKSCREEN_SHORTCUT_BLUR_TINT);
 
     val refractionKey = "xposed_${id}glassrefraction"
     val depthKey = "xposed_${id}glassdepth"

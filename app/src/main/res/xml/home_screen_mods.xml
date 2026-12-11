@@ -221,12 +221,27 @@
             android:title="@string/disable_unlock_ripple_title"
             app:iconSpaceReserved="false" />
 
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
-            android:defaultValue="false"
-            android:key="xposed_lockscreenshortcutblur"
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.ListPreference
+            android:defaultValue="off"
+            android:dialogTitle="@string/lockscreen_shortcut_blur_title"
+            android:entries="@array/panel_background_str"
+            android:entryValues="@array/panel_background_value"
+            android:key="xposed_lockscreenshortcutbackground"
             android:summary="@string/lockscreen_shortcut_blur_desc"
+            app:summaryWarning="true"
             android:title="@string/lockscreen_shortcut_blur_title"
             app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+            android:key="glass_editor_link_lockscreenshortcut"
+            android:summary="@string/glass_editor_link_desc"
+            android:title="@string/glass_editor_link_title"
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.GlassEditor"
+            app:iconSpaceReserved="false">
+            <extra
+                android:name="glass_target"
+                android:value="lockscreenshortcut" />
+        </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 

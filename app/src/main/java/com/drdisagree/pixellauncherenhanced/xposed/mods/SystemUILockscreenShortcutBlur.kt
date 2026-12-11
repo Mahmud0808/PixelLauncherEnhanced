@@ -14,7 +14,13 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
 import androidx.core.graphics.ColorUtils
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
+import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
+import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
+import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -29,6 +35,10 @@ import kotlin.math.roundToInt
 class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
     private var enabled = false
+    private var liquid = false
+    private var blurDp = DEFAULT_BLUR
+    private var tintPercent = DEFAULT_TINT
+    private var style = GlassStyle.DEFAULT
     private var installing = false
     private val trackedButtons: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private var startButtonId = 0
@@ -36,7 +46,12 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
-            enabled = getBoolean(LOCKSCREEN_SHORTCUT_BLUR, false)
+            val background = PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND, PanelBackground.OFF))
+            enabled = background != PanelBackground.OFF
+            liquid = background == PanelBackground.LIQUID
+            blurDp = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_RADIUS, DEFAULT_BLUR)
+            tintPercent = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, DEFAULT_TINT)
+            style = GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(this::getSliderInt, this::getInt)
         }
         trackedButtons.toList().forEach { button ->
             button.post {
@@ -127,15 +142,17 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
             if (bounds.isEmpty || !host.isAttachedToWindow) return
 
+            val opacity = currentAlpha / 255f
             val density = host.resources.displayMetrics.density
             val radius = min(bounds.width(), bounds.height()) / 2f
-            val blurRadius = (BLUR_DP * density).roundToInt()
+            val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
+            val blurRadius = (effectiveBlurDp * density).roundToInt()
 
             val blur = blurDrawable ?: (host.callMethodSilently("getViewRootImpl")
                 ?.callMethodSilently("createBackgroundBlurDrawable") as? Drawable)
                 ?.also { blurDrawable = it }
 
-            if (blur != null) {
+            if (blur != null && blurRadius > 0) {
                 blur.bounds = bounds
                 blur.callMethodSilently("setCornerRadius", radius)
                 blur.callMethodSilently("setBlurRadius", blurRadius)
@@ -150,36 +167,58 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                 Configuration.UI_MODE_NIGHT_YES
 
             val activated = host.isActivated || host.isSelected
+            val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
             val fillColor = when {
                 activated -> ColorUtils.setAlphaComponent(
                     if (isNight) Color.WHITE else Color.BLACK,
-                    (140 * currentAlpha / 255).coerceIn(0, 255)
+                    (maxOf(130, tintAlpha) * opacity).roundToInt().coerceIn(0, 255)
                 )
+
+                tintAlpha <= 0 -> Color.TRANSPARENT
 
                 isNight -> ColorUtils.setAlphaComponent(
                     Color.BLACK,
-                    (72 * currentAlpha / 255).coerceIn(0, 255)
+                    (tintAlpha * opacity).roundToInt().coerceIn(0, 255)
                 )
 
                 else -> ColorUtils.setAlphaComponent(
                     Color.WHITE,
-                    (80 * currentAlpha / 255).coerceIn(0, 255)
+                    (tintAlpha * opacity).roundToInt().coerceIn(0, 255)
                 )
             }
-            fillPaint.color = fillColor
-            canvas.drawCircle(cx, cy, radius, fillPaint)
+            if (Color.alpha(fillColor) > 0) {
+                fillPaint.color = fillColor
+                canvas.drawCircle(cx, cy, radius, fillPaint)
+            }
 
-            val strokeWidth = 0.75f * density
-            val rimAlpha = ((if (isNight) 44 else 64) * currentAlpha / 255).coerceIn(0, 255)
-            rimPaint.strokeWidth = strokeWidth
-            rimPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, rimAlpha)
             circleRect.set(
-                bounds.left + strokeWidth / 2f,
-                bounds.top + strokeWidth / 2f,
-                bounds.right - strokeWidth / 2f,
-                bounds.bottom - strokeWidth / 2f
+                bounds.left.toFloat(),
+                bounds.top.toFloat(),
+                bounds.right.toFloat(),
+                bounds.bottom.toFloat()
             )
-            canvas.drawOval(circleRect, rimPaint)
+            if (liquid) {
+                val rimStrength = style.rim.coerceIn(0f, 2f)
+                if (rimStrength > 0f) {
+                    val strokeWidth = (1.1f * density * rimStrength).coerceAtLeast(0.5f)
+                    val rimAlpha = ((if (isNight) 68 else 92) * rimStrength * opacity).roundToInt().coerceIn(0, 255)
+                    rimPaint.strokeWidth = strokeWidth
+                    rimPaint.color = ColorUtils.setAlphaComponent(style.outlineColor, rimAlpha)
+                    val inset = strokeWidth / 2f
+                    circleRect.inset(inset, inset)
+                    canvas.drawOval(circleRect, rimPaint)
+                }
+            } else {
+                GlassShader.drawOutline(
+                    canvas = canvas,
+                    rect = circleRect,
+                    corner = radius,
+                    bottomCorner = radius,
+                    style = style,
+                    alpha = opacity,
+                    density = density
+                )
+            }
         }
 
         override fun setAlpha(alpha: Int) {
@@ -214,6 +253,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
     }
 
     companion object {
-        private const val BLUR_DP = 24f
+        private const val DEFAULT_BLUR = 24
+        private const val DEFAULT_TINT = 35
     }
 }

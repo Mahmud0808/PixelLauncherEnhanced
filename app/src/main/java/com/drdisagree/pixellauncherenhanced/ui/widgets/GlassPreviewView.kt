@@ -297,6 +297,17 @@ class GlassPreviewView @JvmOverloads constructor(
                     Element(RectF(left, top + (rowHeight + gap) * 2f, left + rowWidth, top + rowHeight * 3f + gap * 2f), dp(16f), 2)
                 )
             }
+
+            GlassTarget.LOCKSCREEN_SHORTCUT -> {
+                val size = dp(56f)
+                val gap = dp(72f)
+                val totalWidth = size * 2f + gap
+                val left = (width - totalWidth) / 2f
+                listOf(
+                    Element(RectF(left, centerY - size / 2f, left + size, centerY + size / 2f), size / 2f, 0),
+                    Element(RectF(left + size + gap, centerY - size / 2f, left + totalWidth, centerY + size / 2f), size / 2f, 1)
+                )
+            }
         }
     }
 
@@ -475,6 +486,18 @@ class GlassPreviewView @JvmOverloads constructor(
                     left + size + dp(14f), rect.centerY() - dp(5f),
                     left + size + dp(120f), rect.centerY() + dp(5f),
                     dp(5f), dp(5f), linePaint
+                )
+            }
+
+            GlassTarget.LOCKSCREEN_SHORTCUT -> {
+                val icon = monoGlyphs.getOrNull(element.index)
+                val inset = rect.width() * 0.26f
+                drawGlyph(
+                    canvas,
+                    icon,
+                    RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
+                    content,
+                    0f
                 )
             }
         }
