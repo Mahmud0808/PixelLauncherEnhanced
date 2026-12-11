@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import java.lang.ref.WeakReference
+import java.util.Collections
 import kotlin.math.hypot
 
 class UnlockHomeAnimation(context: Context) : ModPack(context) {
@@ -32,6 +33,8 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     private var userPresentAtMs = 0L
     private var launcherRef: WeakReference<Activity>? = null
     private var receiverRegistered = false
+    private val hookedControllerClasses: MutableSet<Class<*>> =
+        Collections.synchronizedSet(HashSet())
     private val mainHandler = Handler(Looper.getMainLooper())
     private val interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
 
@@ -70,6 +73,17 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             }
         }
 
+        findClass("com.android.quickstep.SystemUiProxy", suppressError = true)
+            .hookMethod("setLauncherUnlockAnimationController")
+            .suppressError()
+            .runBefore { param ->
+                val controller = param.args.getOrNull(1) ?: return@runBefore
+                hookUnlockControllerClass(controller.javaClass)
+            }
+
+        findClass("com.android.quickstep.util.LauncherUnlockAnimationController", suppressError = true)
+            ?.let { hookUnlockControllerClass(it) }
+
         val launcherClass = findClass("com.android.launcher3.Launcher", suppressError = true)
 
         launcherClass
@@ -100,14 +114,44 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             }
     }
 
-    private fun maybeRunUnlockAnimation() {
+    private fun hookUnlockControllerClass(controllerClass: Class<*>) {
+        if (!hookedControllerClasses.add(controllerClass)) return
+
+        controllerClass
+            .hookMethod("prepareForUnlock")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled) param.result = null
+            }
+
+        controllerClass
+            .hookMethod("playUnlockAnimation")
+            .suppressError()
+            .runBefore { param ->
+                if (!enabled) return@runBefore
+                param.result = null
+                userPresentAtMs = SystemClock.uptimeMillis()
+                mainHandler.post { maybeRunUnlockAnimation(ignoreKeyguard = true) }
+            }
+
+        controllerClass
+            .hookMethod("setUnlockAmount")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled) param.result = null
+            }
+    }
+
+    private fun maybeRunUnlockAnimation(ignoreKeyguard: Boolean = false) {
         if (!enabled || !pendingUnlock) return
         val launcher = launcherRef?.get() ?: return
         if (launcher.isDestroyed || launcher.isFinishing) return
 
-        val keyguard = launcher.getSystemService(KeyguardManager::class.java)
-        if (keyguard?.isKeyguardLocked == true) return
-        if (!launcher.hasWindowFocus()) return
+        if (!ignoreKeyguard) {
+            val keyguard = launcher.getSystemService(KeyguardManager::class.java)
+            if (keyguard?.isKeyguardLocked == true) return
+            if (!launcher.hasWindowFocus()) return
+        }
 
         val now = SystemClock.uptimeMillis()
         if (userPresentAtMs != 0L && now - userPresentAtMs > UNLOCK_WINDOW_MS) {
