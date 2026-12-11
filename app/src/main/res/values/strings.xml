@@ -826,5 +826,7 @@
     <string name="changelog_failed_desc">Check your connection and try again</string>
     <string name="changelog_installed">Installed</string>
     <string name="changelog_latest">Latest</string>
+    <string name="lockscreen_shortcut_blur_title">Lockscreen shortcut blur</string>
+    <string name="lockscreen_shortcut_blur_desc">Apply translucent blur to bottom lockscreen shortcuts (requires System UI in LSPosed scope)</string>
 
 </resources>

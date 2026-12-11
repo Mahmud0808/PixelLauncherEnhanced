@@ -208,6 +208,7 @@ object Constants {
     const val UNLOCK_HOME_ANIMATION_SPEED = "xposed_unlockhomeanimationspeed"
     const val UNLOCK_HOME_ANIMATION_INTENSITY = "xposed_unlockhomeanimationintensity"
     const val DISABLE_UNLOCK_RIPPLE = "xposed_disableunlockripple"
+    const val LOCKSCREEN_SHORTCUT_BLUR = "xposed_lockscreenshortcutblur"
 
     const val UPDATE_AUTO_CHECK = "update_autocheck"
     const val UPDATE_CACHE = "update_cache"

@@ -221,6 +221,13 @@
             android:title="@string/disable_unlock_ripple_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="false"
+            android:key="xposed_lockscreenshortcutblur"
+            android:summary="@string/lockscreen_shortcut_blur_desc"
+            android:title="@string/lockscreen_shortcut_blur_title"
+            app:iconSpaceReserved="false" />
+
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
     <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
