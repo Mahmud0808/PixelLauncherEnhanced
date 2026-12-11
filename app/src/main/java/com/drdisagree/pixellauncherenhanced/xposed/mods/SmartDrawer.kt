@@ -281,12 +281,14 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .capability("Smart drawer")
             .runBefore { param ->
                 val viewType = param.args.getOrNull(1) as? Int ?: return@runBefore
-                val isCard = viewType and SMART_CARD_VIEW_TYPE != 0
-                val isRow = viewType and SMART_ROW_VIEW_TYPE != 0
-                val isHeader = viewType and SMART_HEADER_VIEW_TYPE != 0
+                val isCard = viewType == SMART_CARD_VIEW_TYPE
+                val isRow = viewType == SMART_ROW_VIEW_TYPE
+                val isHeader = viewType == SMART_HEADER_VIEW_TYPE
                 if (!isCard && !isRow && !isHeader) return@runBefore
 
                 val parent = param.args[0] as? ViewGroup ?: return@runBefore
+                if (parent.javaClass.name.contains("Search", ignoreCase = true)) return@runBefore
+                if (param.thisObject.getFieldSilently("mApps")?.isSearching() == true) return@runBefore
                 val view = when {
                     isHeader -> createHeaderView(parent)
                     isRow -> createCardView(parent, rowCard = true)
