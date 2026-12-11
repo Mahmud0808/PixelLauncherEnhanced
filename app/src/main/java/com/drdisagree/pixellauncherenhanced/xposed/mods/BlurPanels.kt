@@ -47,14 +47,13 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_PADD
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_STYLE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT_COLOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BLUR_TINT
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_BLUR
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
@@ -237,13 +236,12 @@ class BlurPanels(context: Context) : ModPack(context) {
             smartspaceStyle = GlassTarget.SMARTSPACE.readStyle(this::getSliderInt, this::getInt)
             smartspaceBlurRadius = getSliderInt(SMARTSPACE_BLUR_RADIUS, DEFAULT_BLUR)
             smartspaceBlurTint = getSliderInt(SMARTSPACE_BLUR_TINT, DEFAULT_TINT)
-            val appPopupEnabled = getBoolean(APP_POPUP_BLUR, false)
-            val iconBackground = PanelBackground.supported(getString(ICON_BACKGROUND, BACKGROUND_OFF))
-            appPopupGlass = appPopupEnabled && iconBackground != BACKGROUND_OFF
-            appPopupLiquid = iconBackground == BACKGROUND_LIQUID
-            appPopupStyle = GlassTarget.ICONS.readStyle(this::getSliderInt, this::getInt)
-            appPopupBlurRadius = getSliderInt(ICON_BACKGROUND_BLUR, DEFAULT_BLUR)
-            appPopupBlurTint = getSliderInt(ICON_BACKGROUND_TINT, DEFAULT_TINT)
+            val appPopupBackground = PanelBackground.supported(getString(APP_POPUP_BACKGROUND, BACKGROUND_OFF))
+            appPopupGlass = appPopupBackground != BACKGROUND_OFF
+            appPopupLiquid = appPopupBackground == BACKGROUND_LIQUID
+            appPopupStyle = GlassTarget.APP_POPUP.readStyle(this::getSliderInt, this::getInt)
+            appPopupBlurRadius = getSliderInt(APP_POPUP_BLUR_RADIUS, DEFAULT_BLUR)
+            appPopupBlurTint = getSliderInt(APP_POPUP_BLUR_TINT, DEFAULT_TINT)
             val optionsPopupBackground = PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND, BACKGROUND_OFF))
             optionsPopupGlass = optionsPopupBackground != BACKGROUND_OFF
             optionsPopupLiquid = optionsPopupBackground == BACKGROUND_LIQUID
@@ -276,10 +274,9 @@ class BlurPanels(context: Context) : ModPack(context) {
             SMARTSPACE_BACKGROUND,
             SMARTSPACE_BLUR_RADIUS,
             SMARTSPACE_BLUR_TINT,
-            APP_POPUP_BLUR,
-            ICON_BACKGROUND,
-            ICON_BACKGROUND_BLUR,
-            ICON_BACKGROUND_TINT,
+            APP_POPUP_BACKGROUND,
+            APP_POPUP_BLUR_RADIUS,
+            APP_POPUP_BLUR_TINT,
             OPTIONS_POPUP_BACKGROUND,
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT,
@@ -2054,7 +2051,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             GlassTarget.SEARCH_PILL,
             GlassTarget.DRAWER_SEARCH,
             GlassTarget.SMARTSPACE,
-            GlassTarget.ICONS,
+            GlassTarget.APP_POPUP,
             GlassTarget.OPTIONS_POPUP
         ).flatMap { it.styleKeys }
     }
