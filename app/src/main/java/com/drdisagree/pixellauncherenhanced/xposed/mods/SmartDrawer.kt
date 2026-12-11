@@ -659,23 +659,21 @@ class SmartDrawer(context: Context) : ModPack(context) {
         animateIn(header, 0L)
     }
 
-    private fun cardBackground(context: Context): GradientDrawable {
-        val textColor = resolveAttrColor(context, android.R.attr.textColorPrimary, Color.WHITE)
+    private fun applyCardBackground(card: LinearLayout) {
+        val ctx = card.context
         val baseColor = resolveAttrColor(
-            context,
-            context.resources.getIdentifier("allappsHeaderProtectionColor", "attr", context.packageName),
+            ctx,
+            ctx.resources.getIdentifier("allappsHeaderProtectionColor", "attr", ctx.packageName),
             Color.argb(48, 255, 255, 255)
         )
-        val windowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
-        val bgColor = if (windowBlur) ColorUtils.setAlphaComponent(baseColor, 140) else baseColor
-        return GradientDrawable().apply {
-            setColor(bgColor)
-            cornerRadius = dp(context, CARD_RADIUS_DP).toFloat()
-            if (windowBlur) {
-                setStroke(dp(context, 1), ColorUtils.setAlphaComponent(textColor, 28))
+        val corner = dp(ctx, CARD_RADIUS_DP).toFloat()
+        if (card.background == null) {
+            card.background = GradientDrawable().apply {
+                setColor(baseColor)
+                cornerRadius = corner
             }
         }
+        BlurPanels.installSmartCard(card, corner, baseColor)
     }
 
     private fun createCardView(parent: ViewGroup, rowCard: Boolean = false): LinearLayout {
@@ -687,7 +685,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
-            background = cardBackground(ctx)
+            applyCardBackground(this)
             clipToOutline = true
             minimumHeight = dp(parent, if (rowCard) 132 else 196)
             layoutParams = ViewGroup.MarginLayoutParams(
@@ -737,7 +735,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         if (bound != null && bound.sameContent(category)) return
 
         card.setExtraField(SMART_CATEGORY, category)
-        card.background = cardBackground(card.context)
+        applyCardBackground(card)
         titleView.text = category.title
         card.contentDescription = category.title
         preview.removeAllViews()
