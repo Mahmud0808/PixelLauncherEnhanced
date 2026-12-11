@@ -34,6 +34,9 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     private var speedMultiplier = 1f
     private var intensityMultiplier = 1f
     private var pendingUnlock = false
+    private var isLauncherResumed = false
+    private var lastResumedAtMs = 0L
+    private var lastPausedAtMs = 0L
     private var userPresentAtMs = 0L
     private var launcherRef: WeakReference<Activity>? = null
     private var receiverRegistered = false
@@ -46,7 +49,10 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    pendingUnlock = true
+                    val now = SystemClock.uptimeMillis()
+                    val wasOnHome = isLauncherResumed ||
+                        (lastPausedAtMs > lastResumedAtMs && now - lastPausedAtMs <= SCREEN_OFF_GRACE_MS)
+                    pendingUnlock = wasOnHome
                     userPresentAtMs = 0L
                 }
 
@@ -103,10 +109,20 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .hookMethod("onResume")
             .suppressError()
             .runAfter { param ->
+                isLauncherResumed = true
+                lastResumedAtMs = SystemClock.uptimeMillis()
                 (param.thisObject as? Activity)?.let { launcherRef = WeakReference(it) }
                 if (enabled && pendingUnlock) {
                     mainHandler.post { maybeRunUnlockAnimation() }
                 }
+            }
+
+        launcherClass
+            .hookMethod("onPause")
+            .suppressError()
+            .runAfter {
+                isLauncherResumed = false
+                lastPausedAtMs = SystemClock.uptimeMillis()
             }
 
         launcherClass
@@ -271,6 +287,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     companion object {
         private const val ANIM_DURATION_MS = 420L
         private const val MAX_STAGGER_MS = 90f
-        private const val UNLOCK_WINDOW_MS = 1800L
+        private const val UNLOCK_WINDOW_MS = 450L
+        private const val SCREEN_OFF_GRACE_MS = 600L
     }
 }
