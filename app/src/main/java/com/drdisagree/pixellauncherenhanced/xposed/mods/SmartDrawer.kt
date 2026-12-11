@@ -661,19 +661,22 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
     private fun applyCardBackground(card: LinearLayout) {
         val ctx = card.context
+        val textColor = resolveAttrColor(ctx, android.R.attr.textColorPrimary, Color.WHITE)
         val baseColor = resolveAttrColor(
             ctx,
             ctx.resources.getIdentifier("allappsHeaderProtectionColor", "attr", ctx.packageName),
             Color.argb(48, 255, 255, 255)
         )
-        val corner = dp(ctx, CARD_RADIUS_DP).toFloat()
-        if (card.background == null) {
-            card.background = GradientDrawable().apply {
-                setColor(baseColor)
-                cornerRadius = corner
+        val windowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ctx.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+        val bgColor = if (windowBlur) ColorUtils.setAlphaComponent(baseColor, 85) else baseColor
+        card.background = GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(ctx, CARD_RADIUS_DP).toFloat()
+            if (windowBlur) {
+                setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(textColor, 24))
             }
         }
-        BlurPanels.installSmartCard(card, corner, baseColor)
     }
 
     private fun createCardView(parent: ViewGroup, rowCard: Boolean = false): LinearLayout {

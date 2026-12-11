@@ -533,46 +533,6 @@ class BlurPanels(context: Context) : ModPack(context) {
         }
     }
 
-    private fun View.installSmartCardPanel(corner: Float, tintBase: Int) {
-        val original = background ?: return
-        if (original.hasBlurPanel()) return
-        hosts.add(this)
-
-        background = BlurPanelDrawable(original, onShown = { panel().refreshSoon() }) { canvas ->
-            val windowBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-                context.getSystemService(android.view.WindowManager::class.java)?.isCrossWindowBlurEnabled == true
-            original.alpha = if (windowBlur) 0 else 255
-            if (!windowBlur || width <= 0 || height <= 0) return@BlurPanelDrawable
-
-            rect.set(0f, 0f, width.toFloat(), height.toFloat())
-            val blurRadius = IconGlass.drawerGlassBlur(this, 20.dp(this))
-            val tintColor = ColorUtils.setAlphaComponent(tintBase, 95)
-
-            if (WallpaperGlass.draw(
-                    host = this,
-                    canvas = canvas,
-                    rect = rect,
-                    corner = corner,
-                    bottomCorner = corner,
-                    blurRadius = blurRadius,
-                    tintColor = tintColor,
-                    liquid = false,
-                    style = GlassStyle(),
-                    dimColor = IconGlass.drawerGlassTint(this) ?: 0,
-                    home = true
-                )
-            ) return@BlurPanelDrawable
-
-            panel().draw(
-                canvas = canvas,
-                rect = rect,
-                cornerRadius = corner,
-                blurRadius = blurRadius,
-                tintColor = tintColor
-            )
-        }
-    }
-
     private fun View.installSearchPillPanel() {
         val original = background ?: return
         if (original.hasBlurPanel()) return
@@ -1892,10 +1852,6 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         fun installSearchPill(view: View) {
             instance?.get()?.run { view.installSearchPillPanel() }
-        }
-
-        fun installSmartCard(view: View, corner: Float, tintBase: Int) {
-            instance?.get()?.run { view.installSmartCardPanel(corner, tintBase) }
         }
 
         fun dockVisualTop(hotseat: ViewGroup): Float? = instance?.get()?.run { hotseat.dockVisualTop() }
