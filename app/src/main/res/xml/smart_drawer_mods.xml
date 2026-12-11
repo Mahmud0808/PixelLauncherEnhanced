@@ -69,4 +69,24 @@
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="smart_drawer_backup_category"
+        android:icon="@drawable/ic_backup_restore"
+        android:title="@string/smart_drawer_backup_category"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+            android:key="smart_drawer_backup"
+            android:summary="@string/smart_drawer_backup_desc"
+            android:title="@string/smart_drawer_backup_title"
+            app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+            android:key="smart_drawer_restore"
+            android:summary="@string/smart_drawer_restore_desc"
+            android:title="@string/smart_drawer_restore_title"
+            app:iconSpaceReserved="false" />
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
 </PreferenceScreen>

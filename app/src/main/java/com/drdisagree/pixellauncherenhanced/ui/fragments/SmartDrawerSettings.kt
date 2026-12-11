@@ -7,6 +7,8 @@ import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
@@ -42,6 +44,54 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
     override val themeResource: Int
         get() = R.style.PrefsThemeCollapsingToolbar
 
+    private val backupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use {
+                        it.write(SmartDrawerStore.exportJson().toByteArray())
+                    } != null
+                }.getOrDefault(false)
+            }
+            if (isAdded) {
+                Toast.makeText(
+                    ctx,
+                    if (ok) R.string.smart_drawer_backup_saved else R.string.smart_drawer_backup_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private val restoreLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = ctx.contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader().readText()
+                    } ?: return@runCatching false
+                    SmartDrawerStore.importJson(json)
+                }.getOrDefault(false)
+            }
+            if (isAdded) {
+                findPreference<Preference>(SMART_DRAWER_PINNED_APPS)?.updatePinnedSummary()
+                Toast.makeText(
+                    ctx,
+                    if (ok) R.string.smart_drawer_backup_restored else R.string.smart_drawer_backup_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
 
@@ -65,6 +115,16 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
             lifecycleScope.launch {
                 withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(ctx, force = true) }
             }
+            true
+        }
+
+        findPreference<Preference>("smart_drawer_backup")?.setOnPreferenceClickListener {
+            backupLauncher.launch("PLE_SmartDrawer.json")
+            true
+        }
+
+        findPreference<Preference>("smart_drawer_restore")?.setOnPreferenceClickListener {
+            restoreLauncher.launch(arrayOf("application/json", "*/*"))
             true
         }
     }

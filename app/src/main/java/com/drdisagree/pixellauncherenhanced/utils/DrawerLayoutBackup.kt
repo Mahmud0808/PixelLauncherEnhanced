@@ -18,6 +18,13 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_AT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_APPS_FROM_APP_DRAWER
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_HIDDEN_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerTab
@@ -126,6 +133,13 @@ object DrawerLayoutBackup {
         APP_DRAWER_GRID_ROW_HEIGHT_MULTIPLIER,
         DRAWER_SEARCH_BAR,
         APP_DRAWER_ICON_LABELS,
-        APP_DRAWER_LONG_LABELS
+        APP_DRAWER_LONG_LABELS,
+        SMART_DRAWER_ENABLED,
+        SMART_DRAWER_GROUPS,
+        SMART_DRAWER_EXCLUDED_APPS,
+        SMART_DRAWER_PINNED_ENABLED,
+        SMART_DRAWER_PINNED_APPS,
+        SMART_DRAWER_THEMED_ICONS,
+        SMART_DRAWER_FOLLOW_HOME_ICONS
     )
 }

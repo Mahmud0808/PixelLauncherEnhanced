@@ -249,6 +249,14 @@
     <string name="smart_drawer_manage_groups_title">Manage app groups</string>
     <string name="smart_drawer_manage_groups_desc">Create, rename, reorder, and edit app boxes</string>
     <string name="smart_drawer_reorder_apps">Reorder apps</string>
+    <string name="smart_drawer_backup_category">Backup &amp; restore</string>
+    <string name="smart_drawer_backup_title">Backup Smart drawer</string>
+    <string name="smart_drawer_backup_desc">Save groups, order, pinned apps, and settings to a file</string>
+    <string name="smart_drawer_restore_title">Restore Smart drawer</string>
+    <string name="smart_drawer_restore_desc">Restore Smart drawer groups and settings from a backup file</string>
+    <string name="smart_drawer_backup_saved">Smart drawer backup saved</string>
+    <string name="smart_drawer_backup_restored">Smart drawer backup restored</string>
+    <string name="smart_drawer_backup_failed">Invalid Smart drawer backup file</string>
     <string name="smart_drawer_category_games">Games</string>
     <string name="smart_drawer_category_social">Social</string>
     <string name="smart_drawer_category_media">Media</string>

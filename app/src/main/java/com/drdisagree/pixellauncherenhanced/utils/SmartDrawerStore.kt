@@ -15,12 +15,18 @@ import android.content.pm.LauncherApps
 import android.os.Process
 import android.os.UserManager
 import com.drdisagree.pixellauncherenhanced.R
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.AppInfoModel
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import org.json.JSONArray
+import org.json.JSONObject
 
 object SmartDrawerStore {
 
@@ -162,6 +168,35 @@ object SmartDrawerStore {
         }
         save(groups)
         return groups
+    }
+
+    fun exportJson(): String = JSONObject()
+        .put("type", "ple_smart_drawer")
+        .put("version", 1)
+        .put(SMART_DRAWER_ENABLED, RPrefs.getBoolean(SMART_DRAWER_ENABLED, false))
+        .put(SMART_DRAWER_GROUPS, JSONArray(DrawerFolder.serialize(load())))
+        .put(SMART_DRAWER_EXCLUDED_APPS, JSONArray(loadExcluded().toList()))
+        .put(SMART_DRAWER_PINNED_ENABLED, RPrefs.getBoolean(SMART_DRAWER_PINNED_ENABLED, false))
+        .put(SMART_DRAWER_PINNED_APPS, JSONArray(RPrefs.getString(SMART_DRAWER_PINNED_APPS, "[]") ?: "[]"))
+        .put(SMART_DRAWER_THEMED_ICONS, RPrefs.getBoolean(SMART_DRAWER_THEMED_ICONS, false))
+        .put(SMART_DRAWER_FOLLOW_HOME_ICONS, RPrefs.getBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, false))
+        .toString(2)
+
+    fun importJson(json: String): Boolean {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return false
+        if (root.optString("type") != "ple_smart_drawer") return false
+        val groups = DrawerFolder.parse(root.optJSONArray(SMART_DRAWER_GROUPS)?.toString())
+        val excluded = parsePackageSet(root.optJSONArray(SMART_DRAWER_EXCLUDED_APPS)?.toString())
+        val pinned = root.optJSONArray(SMART_DRAWER_PINNED_APPS)?.toString() ?: "[]"
+        val editor = RPrefs.getPrefs.edit()
+        if (root.has(SMART_DRAWER_ENABLED)) editor.putBoolean(SMART_DRAWER_ENABLED, root.optBoolean(SMART_DRAWER_ENABLED))
+        editor.putString(SMART_DRAWER_GROUPS, DrawerFolder.serialize(groups))
+        editor.putString(SMART_DRAWER_EXCLUDED_APPS, JSONArray(excluded.toList()).toString())
+        editor.putBoolean(SMART_DRAWER_PINNED_ENABLED, root.optBoolean(SMART_DRAWER_PINNED_ENABLED, false))
+        editor.putString(SMART_DRAWER_PINNED_APPS, pinned)
+        editor.putBoolean(SMART_DRAWER_THEMED_ICONS, root.optBoolean(SMART_DRAWER_THEMED_ICONS, false))
+        editor.putBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, root.optBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, false))
+        return editor.commit()
     }
 
     private fun resolveCategory(pm: PackageManager, pkg: String): Int = runCatching {

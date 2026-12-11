@@ -50,6 +50,7 @@ class SmartDrawerGroupEditor : Fragment() {
     private var groupId: Int = 0
     private var appList: List<AppInfoModel> = emptyList()
     private var reorderMode = false
+    private var scrollOffsetY = 0
     private lateinit var touchHelper: ItemTouchHelper
     private var reorderAdapter: ReorderAppAdapter? = null
 
@@ -180,12 +181,21 @@ class SmartDrawerGroupEditor : Fragment() {
         ViewCompat.requestApplyInsets(binding.recyclerView)
 
         binding.clear.setOnClickListener { binding.search.setText("") }
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (reorderMode) return
+                scrollOffsetY = (scrollOffsetY + dy).coerceAtLeast(0)
+                binding.container.translationY = -scrollOffsetY.toFloat()
+            }
+        })
         loadApps()
     }
 
     private fun toggleReorderMode() {
         reorderMode = !reorderMode
         requireActivity().invalidateMenu()
+        scrollOffsetY = 0
+        binding.container.translationY = 0f
         binding.container.visibility = if (reorderMode) View.GONE else View.VISIBLE
         binding.recyclerView.setPadding(
             binding.recyclerView.paddingLeft,
@@ -318,6 +328,8 @@ class SmartDrawerGroupEditor : Fragment() {
             }.sortedBy { !it.appName.lowercase(Locale.getDefault()).startsWith(lowerQuery) }
         }
 
+        scrollOffsetY = 0
+        binding.container.translationY = 0f
         binding.recyclerView.adapter = AppListAdapter(filtered) { app ->
             SmartDrawerStore.toggleApp(groupId, app.packageName, app.isSelected)
             if (app.isSelected) app.note = null
