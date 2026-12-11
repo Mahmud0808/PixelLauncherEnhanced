@@ -789,7 +789,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             val tintColor = color?.let {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
             } ?: if (isOptions) tint(tintPercent) else ColorUtils.setAlphaComponent(
-                Color.WHITE,
+                if (isNightMode()) Color.BLACK else Color.WHITE,
                 (tintPercent.coerceIn(0, 100) * 255 / 100)
             ).takeIf { tintPercent > 0 } ?: Color.TRANSPARENT
             val blurRadius = blurDp.dp(this)
