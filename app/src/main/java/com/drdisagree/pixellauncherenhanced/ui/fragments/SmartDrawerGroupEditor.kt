@@ -35,6 +35,7 @@ import com.drdisagree.pixellauncherenhanced.ui.adapters.AppListAdapter
 import com.drdisagree.pixellauncherenhanced.utils.ExpressiveDialog
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.dpToPx
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.setupToolbar
+import com.drdisagree.pixellauncherenhanced.utils.RowBackgrounds
 import com.drdisagree.pixellauncherenhanced.utils.SmartDrawerStore
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
@@ -96,10 +97,19 @@ class SmartDrawerGroupEditor : Fragment() {
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
 
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    viewHolder?.itemView?.animate()?.scaleX(1.02f)?.scaleY(1.02f)?.translationZ(8f)
+                }
+            }
+
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                 super.clearView(recyclerView, viewHolder)
+                viewHolder.itemView.animate().scaleX(1f).scaleY(1f).translationZ(0f)
                 val ordered = reorderAdapter?.items?.map { it.packageName } ?: return
                 SmartDrawerStore.update(groupId) { it.copy(apps = ordered) }
+                refreshReorderBackgrounds()
             }
         })
         touchHelper.attachToRecyclerView(binding.recyclerView)
@@ -176,11 +186,29 @@ class SmartDrawerGroupEditor : Fragment() {
     private fun toggleReorderMode() {
         reorderMode = !reorderMode
         requireActivity().invalidateMenu()
-        (binding.search.parent as? View)?.visibility = if (reorderMode) View.GONE else View.VISIBLE
+        binding.container.visibility = if (reorderMode) View.GONE else View.VISIBLE
+        binding.recyclerView.setPadding(
+            binding.recyclerView.paddingLeft,
+            if (reorderMode) dpToPx(8) else 0,
+            binding.recyclerView.paddingRight,
+            binding.recyclerView.paddingBottom
+        )
         if (reorderMode) {
             showReorderApps()
         } else {
             loadApps()
+        }
+    }
+
+    private fun refreshReorderBackgrounds() {
+        val adapter = reorderAdapter ?: return
+        val count = adapter.itemCount
+        for (i in 0 until binding.recyclerView.childCount) {
+            val holder = binding.recyclerView.getChildViewHolder(binding.recyclerView.getChildAt(i))
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                RowBackgrounds.apply(holder.itemView, pos, count)
+            }
         }
     }
 
@@ -321,6 +349,7 @@ class SmartDrawerGroupEditor : Fragment() {
             val ctx = parent.context
             val dp16 = (16 * ctx.resources.displayMetrics.density).toInt()
             val dp12 = (12 * ctx.resources.displayMetrics.density).toInt()
+            val dp2 = (2 * ctx.resources.displayMetrics.density).toInt()
             val dp40 = (40 * ctx.resources.displayMetrics.density).toInt()
             val dp24 = (24 * ctx.resources.displayMetrics.density).toInt()
             val row = LinearLayout(ctx).apply {
@@ -330,7 +359,9 @@ class SmartDrawerGroupEditor : Fragment() {
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                )
+                ).apply {
+                    setMargins(dp16, 0, dp16, dp2)
+                }
             }
             val icon = ImageView(ctx)
             row.addView(icon, LinearLayout.LayoutParams(dp40, dp40))
@@ -356,6 +387,7 @@ class SmartDrawerGroupEditor : Fragment() {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val app = items[position]
+            RowBackgrounds.apply(holder.itemView, position, items.size)
             holder.icon.setImageDrawable(app.appIcon)
             holder.title.text = app.appName
             holder.handle.setOnTouchListener { _, event ->
