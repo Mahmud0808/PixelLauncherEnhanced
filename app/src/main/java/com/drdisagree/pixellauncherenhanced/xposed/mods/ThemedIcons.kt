@@ -13,6 +13,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_THE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HOME_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER3_PACKAGE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadIcons
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.MonochromeIconFactory
@@ -49,7 +52,12 @@ class ThemedIcons(context: Context) : ModPack(context) {
         Xprefs.apply {
             homeThemedIcons = getBoolean(HOME_THEMED_ICONS, false)
             forceThemedIcons = homeThemedIcons && getBoolean(FORCE_THEMED_ICONS, false)
-            appDrawerThemedIcons = homeThemedIcons && getBoolean(APP_DRAWER_THEMED_ICONS, false)
+            val smartDrawerActive = getBoolean(SMART_DRAWER_ENABLED, false)
+            val smartThemed = smartDrawerActive && (
+                getBoolean(SMART_DRAWER_THEMED_ICONS, false) ||
+                    (homeThemedIcons && getBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, false))
+                )
+            appDrawerThemedIcons = (homeThemedIcons && getBoolean(APP_DRAWER_THEMED_ICONS, false)) || smartThemed
         }
 
         when (key.firstOrNull()) {
@@ -58,7 +66,10 @@ class ThemedIcons(context: Context) : ModPack(context) {
                 taskIconCacheRef?.get().callMethodSilently("clearCache")
             }
 
-            APP_DRAWER_THEMED_ICONS -> reloadIcons()
+            APP_DRAWER_THEMED_ICONS,
+            SMART_DRAWER_ENABLED,
+            SMART_DRAWER_THEMED_ICONS,
+            SMART_DRAWER_FOLLOW_HOME_ICONS -> reloadIcons()
 
             HOME_THEMED_ICONS -> {
                 if (Xprefs.contains(HOME_THEMED_ICONS) && systemThemedIcons() != homeThemedIcons) {

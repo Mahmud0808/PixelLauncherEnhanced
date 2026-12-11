@@ -238,6 +238,10 @@
     <string name="smart_drawer_pinned_desc">Show a pinned apps row at the top</string>
     <string name="smart_drawer_pinned_select_title">Select pinned apps</string>
     <string name="smart_drawer_search_apps_hint">Search apps…</string>
+    <string name="smart_drawer_themed_icons_title">Themed apps</string>
+    <string name="smart_drawer_themed_icons_desc">Apply themed icons in Smart drawer</string>
+    <string name="smart_drawer_follow_home_title">Follow homescreen icons</string>
+    <string name="smart_drawer_follow_home_desc">Match homescreen icon style, overrides, and blur in Smart drawer</string>
     <string name="smart_drawer_category_games">Games</string>
     <string name="smart_drawer_category_social">Social</string>
     <string name="smart_drawer_category_media">Media</string>
