@@ -38,6 +38,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     private var lastResumedAtMs = 0L
     private var lastPausedAtMs = 0L
     private var userPresentAtMs = 0L
+    private var lastUnlockAnimAtMs = 0L
     private var launcherRef: WeakReference<Activity>? = null
     private var receiverRegistered = false
     private val hookedControllerClasses: MutableSet<Class<*>> =
@@ -152,7 +153,9 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .runBefore { param ->
                 if (!enabled) return@runBefore
                 param.result = null
-                userPresentAtMs = SystemClock.uptimeMillis()
+                val now = SystemClock.uptimeMillis()
+                pendingUnlock = true
+                userPresentAtMs = now
                 mainHandler.post { maybeRunUnlockAnimation(ignoreKeyguard = true) }
             }
 
@@ -176,6 +179,10 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         }
 
         val now = SystemClock.uptimeMillis()
+        if (now - lastUnlockAnimAtMs < UNLOCK_DEBOUNCE_MS) {
+            pendingUnlock = false
+            return
+        }
         if (userPresentAtMs != 0L && now - userPresentAtMs > UNLOCK_WINDOW_MS) {
             pendingUnlock = false
             return
@@ -190,6 +197,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         }
 
         pendingUnlock = false
+        lastUnlockAnimAtMs = now
         animateHomeItems(launcher)
     }
 
@@ -287,7 +295,8 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     companion object {
         private const val ANIM_DURATION_MS = 420L
         private const val MAX_STAGGER_MS = 90f
-        private const val UNLOCK_WINDOW_MS = 450L
-        private const val SCREEN_OFF_GRACE_MS = 600L
+        private const val UNLOCK_WINDOW_MS = 900L
+        private const val UNLOCK_DEBOUNCE_MS = 1000L
+        private const val SCREEN_OFF_GRACE_MS = 1000L
     }
 }
