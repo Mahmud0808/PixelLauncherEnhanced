@@ -645,6 +645,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
             val previewContainer = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
+                clipChildren = false
+                clipToPadding = false
             }
             addView(
                 previewContainer,
@@ -680,9 +682,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
         val apps = category.apps
         val gap = dp(card, CARD_GAP_DP)
-        val cell = dp(card, BIG_ICON_DP)
+        val screenWidth = card.resources.displayMetrics.widthPixels
+        val cardWidth = (screenWidth - dp(card, 24)) / 2 - dp(card, 12)
+        val cardInnerWidth = (cardWidth - dp(card, CARD_PADDING_DP) * 2).coerceAtLeast(dp(card, 80))
+        val maxCell = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 36))
+        val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxCell
+        val cell = minOf(sampleIconSize, maxCell)
+        val smallSize = (cell * 0.43f).toInt().coerceAtLeast(dp(card, 18))
         val stride = cell + gap
         val grid = FrameLayout(card.context).apply {
+            clipChildren = false
+            clipToPadding = false
             setOnClickListener(expandClick)
         }
         preview.addView(grid, LinearLayout.LayoutParams(cell * 2 + gap, cell * 2 + gap))
@@ -690,7 +700,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val count = minOf(apps.size, 4)
         for (i in 0 until count) {
             val child: View = if (apps.size > 4 && i == 3) {
-                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), SMALL_ICON_DP, expandClick)
+                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), smallSize, expandClick)
             } else {
                 createAppIcon(activityContext, card, apps[i], cell, focusListener)
                     ?: continue
@@ -708,7 +718,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         parent: ViewGroup,
         activityContext: Context,
         apps: List<Any>,
-        smallIconDp: Int,
+        smallSize: Int,
         expandClick: View.OnClickListener
     ): View {
         val container = FrameLayout(parent.context).apply {
@@ -717,7 +727,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
             setOnClickListener(expandClick)
         }
         val gap = dp(parent, 4)
-        val smallSize = dp(parent, smallIconDp)
         val gridSize = smallSize * 2 + gap
         val grid = FrameLayout(parent.context)
         container.addView(grid, FrameLayout.LayoutParams(gridSize, gridSize, Gravity.CENTER))
@@ -781,6 +790,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         btv.callMethodSilently("setTextVisibility", false)
         btv.callMethodSilently("setCenterVertically", false)
         btv.apply {
+            text = ""
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
             includeFontPadding = false
             compoundDrawablePadding = 0
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
@@ -818,6 +829,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }
         container.addView(btv, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         return container
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun resolveAppIconSize(activityContext: Context, parent: ViewGroup, appInfo: Any): Int? {
+        val layoutId = activityContext.resources.getIdentifier("all_apps_icon", "layout", activityContext.packageName)
+        if (layoutId == 0) return null
+        val btv = runCatching {
+            LayoutInflater.from(activityContext).inflate(layoutId, parent, false)
+        }.getOrNull() ?: return null
+        return btv.findFieldInHierarchy("mIconSize")?.takeIf { it > 0 }
     }
 
     private fun Any.findFieldInHierarchy(name: String): Int? {
@@ -908,8 +929,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
-        private const val BIG_ICON_DP = 56
-        private const val SMALL_ICON_DP = 24
 
         private val CATEGORY_ORDER = intArrayOf(
             CATEGORY_GAME,
