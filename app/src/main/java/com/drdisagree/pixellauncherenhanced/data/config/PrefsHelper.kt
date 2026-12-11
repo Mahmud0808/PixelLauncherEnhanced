@@ -9,9 +9,7 @@ import androidx.preference.PreferenceGroup
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_ICON_LABELS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_LONG_LABELS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_THEMED_ICONS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_BAR_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_SEARCH_PILL_ABOVE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_ICONS
@@ -134,7 +132,7 @@ object PrefsHelper {
                 searchPillShown() to SEARCH_PILL_BACKGROUND,
                 true to DRAWER_SEARCH_BACKGROUND,
                 (isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)) to SMARTSPACE_BACKGROUND,
-                true to APP_POPUP_BACKGROUND,
+                getBoolean(APP_POPUP_BLUR) to ICON_BACKGROUND,
                 true to OPTIONS_POPUP_BACKGROUND
             ).any { (shown, pref) -> shown && PanelBackground.supported(getString(pref)) != PanelBackground.OFF }
 
@@ -190,11 +188,8 @@ object PrefsHelper {
 
             SMARTSPACE_BACKGROUND -> isPixelLauncher && !getBoolean(HIDE_AT_A_GLANCE)
 
-            APP_POPUP_BACKGROUND,
+            APP_POPUP_BLUR,
             OPTIONS_POPUP_BACKGROUND -> true
-
-            APP_POPUP_BLUR_RADIUS,
-            APP_POPUP_BLUR_TINT -> PanelBackground.supported(getString(APP_POPUP_BACKGROUND)) != PanelBackground.OFF
 
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT -> PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND)) != PanelBackground.OFF

@@ -25,6 +25,18 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
     private val transitionManagers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val blurLayerBuilders: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val blurLayerSurfaces: MutableSet<SurfaceControl> = Collections.newSetFromMap(WeakHashMap())
+    private val depthControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
+
+    private fun Any.isOverviewOrAllApps(): Boolean {
+        val stateManager = getFieldSilently("mLauncher")?.callMethodSilently("getStateManager")
+            ?: return false
+        val current = stateManager.callMethodSilently("getState")?.toString().orEmpty()
+        val target = stateManager.callMethodSilently("getTargetState")?.toString().orEmpty()
+        return current.contains("Overview", ignoreCase = true) ||
+            current.contains("AllApps", ignoreCase = true) ||
+            target.contains("Overview", ignoreCase = true) ||
+            target.contains("AllApps", ignoreCase = true)
+    }
 
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
@@ -85,17 +97,9 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
                 .hookMethod("applyDepthAndBlur")
                 .suppressError()
                 .runBefore { param ->
+                    depthControllers.add(param.thisObject)
                     if (!mDisableAppLaunchBlur) return@runBefore
-                    val stateName = param.thisObject
-                        .getFieldSilently("mLauncher")
-                        ?.callMethodSilently("getStateManager")
-                        ?.callMethodSilently("getState")
-                        ?.toString()
-                        .orEmpty()
-                    val isOverviewOrAllApps =
-                        stateName.contains("Overview", ignoreCase = true) ||
-                            stateName.contains("AllApps", ignoreCase = true)
-                    if (!isOverviewOrAllApps) {
+                    if (!param.thisObject.isOverviewOrAllApps()) {
                         val savedRadius = param.thisObject.getFieldSilently("mMaxBlurRadius") as? Int
                         if (savedRadius != null && savedRadius != 0) {
                             param.thisObject.setExtraField(SAVED_DEPTH_MAX_BLUR, savedRadius)
@@ -139,7 +143,7 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
                 .runBefore { param ->
                     if (!mDisableAppLaunchBlur) return@runBefore
                     val surface = param.args.getOrNull(0) as? SurfaceControl ?: return@runBefore
-                    if (surface in blurLayerSurfaces) {
+                    if (surface in blurLayerSurfaces && depthControllers.none { it.isOverviewOrAllApps() }) {
                         param.args[1] = 0
                     }
                 }

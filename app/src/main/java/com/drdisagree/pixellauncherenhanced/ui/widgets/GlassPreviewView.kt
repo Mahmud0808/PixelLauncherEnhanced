@@ -285,7 +285,7 @@ class GlassPreviewView @JvmOverloads constructor(
                 listOf(Element(RectF(dp(16f), centerY - height / 2f, width - dp(16f), centerY + height / 2f), dp(24f)))
             }
 
-            GlassTarget.APP_POPUP, GlassTarget.OPTIONS_POPUP -> {
+            GlassTarget.OPTIONS_POPUP -> {
                 val rowWidth = dp(200f)
                 val rowHeight = dp(44f)
                 val gap = dp(3f)
@@ -465,7 +465,7 @@ class GlassPreviewView @JvmOverloads constructor(
                 )
             }
 
-            GlassTarget.APP_POPUP, GlassTarget.OPTIONS_POPUP -> {
+            GlassTarget.OPTIONS_POPUP -> {
                 val size = dp(20f)
                 val left = rect.left + dp(16f)
                 val icon = monoGlyphs.getOrNull(element.index)

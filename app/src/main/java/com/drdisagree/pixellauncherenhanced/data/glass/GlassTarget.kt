@@ -1,8 +1,5 @@
 package com.drdisagree.pixellauncherenhanced.data.glass
 
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT
@@ -45,7 +42,6 @@ enum class GlassTarget(
     WIDGETS("widget", WIDGET_BACKGROUND, WIDGET_BLUR_RADIUS, WIDGET_BLUR_TINT),
     DRAWER_SEARCH("drawersearch", DRAWER_SEARCH_BACKGROUND, DRAWER_SEARCH_BLUR_RADIUS, DRAWER_SEARCH_BLUR_TINT),
     SMARTSPACE("smartspace", SMARTSPACE_BACKGROUND, SMARTSPACE_BLUR_RADIUS, SMARTSPACE_BLUR_TINT),
-    APP_POPUP("apppopup", APP_POPUP_BACKGROUND, APP_POPUP_BLUR_RADIUS, APP_POPUP_BLUR_TINT),
     OPTIONS_POPUP("optionspopup", OPTIONS_POPUP_BACKGROUND, OPTIONS_POPUP_BLUR_RADIUS, OPTIONS_POPUP_BLUR_TINT);
 
     val refractionKey = "xposed_${id}glassrefraction"
