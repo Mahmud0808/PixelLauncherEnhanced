@@ -107,6 +107,34 @@ class TaskbarHandle(context: Context) : ModPack(context) {
                 }
             }
 
+        findClass("com.android.launcher3.taskbar.StashedHandleViewController", suppressError = true)
+            .hookMethod("setTranslationYForSwipe")
+            .suppressError()
+            .runBefore { param ->
+                if (mFixedPill && param.args.isNotEmpty()) {
+                    param.args[0] = 0f
+                }
+            }
+
+        findClass("com.android.quickstep.AbsSwipeUpHandler", suppressError = true)
+            .hookMethod("onRecentsAnimationStart")
+            .suppressError()
+            .runBefore { param ->
+                if (!mFixedPill || param.args.isEmpty()) return@runBefore
+                runCatching {
+                    param.args[0]?.callMethod("detachNavigationBarFromApp", true)
+                }
+            }
+
+        findClass("com.android.quickstep.RemoteAnimationTargets", suppressError = true)
+            .hookMethod("getNavBarRemoteAnimationTarget")
+            .suppressError()
+            .runBefore { param ->
+                if (mFixedPill) {
+                    param.result = null
+                }
+            }
+
         val taskbarActivityContextClass =
             findClass("com.android.launcher3.taskbar.TaskbarActivityContext")
 

@@ -20,6 +20,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -87,6 +88,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
     private var customGroups: List<DrawerFolder> = emptyList()
     private var excludedPackages: Set<String> = emptySet()
     private var expandedCategory: String? = null
+    private var collapseAnimUntilMs = 0L
+    private val animatedCollapseKeys: MutableSet<String> = Collections.synchronizedSet(HashSet())
     private val appLists: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val cardHolders: MutableMap<Any, LinearLayout> = Collections.synchronizedMap(WeakHashMap())
     private val headerHolders: MutableMap<Any, LinearLayout> = Collections.synchronizedMap(WeakHashMap())
@@ -325,7 +328,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .hookMethod("onBindViewHolder")
             .suppressError()
             .runAfter { param ->
-                if (!enabled || expandedCategory == null) return@runAfter
+                if (!enabled) return@runAfter
+                val isExpanding = expandedCategory != null
+                val isCollapsing = !isExpanding && SystemClock.uptimeMillis() <= collapseAnimUntilMs
+                if (!isExpanding && !isCollapsing) return@runAfter
+
                 val holder = param.args.getOrNull(0) ?: return@runAfter
                 if (holder in cardHolders || holder in headerHolders) return@runAfter
                 val position = param.args.getOrNull(1) as? Int ?: return@runAfter
@@ -333,6 +340,10 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 val item = (apps.getFieldSilently("mAdapterItems") as? List<*>)?.getOrNull(position) ?: return@runAfter
                 val viewType = item.getFieldSilently("viewType") as? Int ?: return@runAfter
                 if (viewType and SMART_VIEW_TYPE_MASK != 0) return@runAfter
+                if (isCollapsing) {
+                    val key = item.getFieldSilently("componentName")?.toString() ?: "pos_$position"
+                    if (!animatedCollapseKeys.add("app_$key")) return@runAfter
+                }
 
                 val itemView = holder.getFieldSilently("itemView") as? View ?: return@runAfter
                 if (itemView.visibility != View.VISIBLE) return@runAfter
@@ -767,7 +778,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
                 preview.addView(child, lp)
             }
-            if (bound == null) animateIn(card, 0L)
+            if (bound == null || (SystemClock.uptimeMillis() <= collapseAnimUntilMs && animatedCollapseKeys.add("card_${category.id}"))) {
+                animateIn(card, 0L)
+            }
             return
         }
 
@@ -805,9 +818,13 @@ class SmartDrawer(context: Context) : ModPack(context) {
             }
             grid.addView(child, lp)
         }
-        card.animate().cancel()
-        card.alpha = 1f
-        card.translationY = 0f
+        if (SystemClock.uptimeMillis() <= collapseAnimUntilMs && animatedCollapseKeys.add("card_${category.id}")) {
+            animateIn(card, 0L)
+        } else {
+            card.animate().cancel()
+            card.alpha = 1f
+            card.translationY = 0f
+        }
     }
 
     private fun createMiniCluster(
@@ -963,11 +980,15 @@ class SmartDrawer(context: Context) : ModPack(context) {
     }
 
     private fun expandCategory(categoryId: String) {
+        collapseAnimUntilMs = 0L
+        animatedCollapseKeys.clear()
         expandedCategory = categoryId
         refreshLists()
     }
 
     private fun collapseCategory() {
+        collapseAnimUntilMs = SystemClock.uptimeMillis() + 450L
+        animatedCollapseKeys.clear()
         expandedCategory = null
         refreshLists()
     }

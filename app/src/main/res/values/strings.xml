@@ -224,6 +224,7 @@
     <string name="hide_navigation_space_desc">Remove empty space around the navigation bar</string>
     <string name="fixed_gesture_pill_title">Keep gesture indicator fixed</string>
     <string name="fixed_gesture_pill_desc">Keep the navigation pill fixed at the bottom when swiping apps</string>
+    <string name="fixed_gesture_pill_restart_desc">Launcher restart is required to apply gesture indicator changes.</string>
     <string name="smart_drawer_title">Smart app grouping</string>
     <string name="smart_drawer_desc">Group apps by category in the app drawer</string>
     <string name="smart_drawer_groups_category">App groups</string>
