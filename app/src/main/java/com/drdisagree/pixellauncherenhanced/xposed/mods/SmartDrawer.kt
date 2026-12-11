@@ -33,7 +33,6 @@ import androidx.core.content.res.ResourcesCompat
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ICON_SIZE
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
@@ -60,22 +59,19 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val id: String,
         val title: String,
         val apps: List<Any>,
-        val isHeader: Boolean = false,
-        val iconDp: Int = DEFAULT_BIG_ICON_DP
+        val isHeader: Boolean = false
     ) {
         val components: List<ComponentName?> = apps.map { it.getFieldSilently("componentName") as? ComponentName }
 
         fun sameContent(other: SmartCategory): Boolean =
             id == other.id &&
                 isHeader == other.isHeader &&
-                iconDp == other.iconDp &&
                 title == other.title &&
                 components == other.components
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var enabled = false
-    private var bigIconDp = DEFAULT_BIG_ICON_DP
     private var customGroups: List<DrawerFolder> = emptyList()
     private var expandedCategory: String? = null
     private val appLists: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
@@ -92,14 +88,12 @@ class SmartDrawer(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(SMART_DRAWER_ENABLED, false)
-            bigIconDp = getSliderInt(SMART_DRAWER_ICON_SIZE, DEFAULT_BIG_ICON_DP).coerceIn(40, 72)
             customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
         }
         if (!enabled) expandedCategory = null
 
         when (key.firstOrNull()) {
             SMART_DRAWER_ENABLED,
-            SMART_DRAWER_ICON_SIZE,
             SMART_DRAWER_GROUPS -> mainHandler.post { refreshLists() }
         }
     }
@@ -428,6 +422,35 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     param.result = null
                 }
             }
+
+        findClass("com.android.launcher3.Launcher\$1", suppressError = true)?.let { backCallbackClass ->
+            backCallbackClass
+                .hookMethod("onBackStarted", "onBackProgressed", "onBackCancelled")
+                .suppressError()
+                .runBefore { param ->
+                    if (enabled && expandedCategory != null) {
+                        param.result = null
+                    }
+                }
+            backCallbackClass
+                .hookMethod("onBackInvoked")
+                .suppressError()
+                .runBefore { param ->
+                    if (enabled && expandedCategory != null) {
+                        collapseCategory()
+                        param.result = null
+                    }
+                }
+        }
+
+        findClass("com.android.launcher3.allapps.AllAppsTransitionController", suppressError = true)
+            .hookMethod("onBackProgressed")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled && expandedCategory != null) {
+                    param.result = null
+                }
+            }
     }
 
     private fun groupApps(apps: List<Any>): List<SmartCategory> {
@@ -446,8 +469,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                         SmartCategory(
                             id = "folder:${folder.id}",
                             title = folder.title,
-                            apps = members,
-                            iconDp = bigIconDp
+                            apps = members
                         )
                     )
                 }
@@ -470,8 +492,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     SmartCategory(
                         id = "cat:$cat",
                         title = categoryTitle(cat),
-                        apps = list.sortedWith(labelOrder),
-                        iconDp = bigIconDp
+                        apps = list.sortedWith(labelOrder)
                     )
                 )
             }
@@ -658,10 +679,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.setOnClickListener(expandClick)
 
         val apps = category.apps
-        val iconDp = category.iconDp
-        val smallIconDp = (iconDp * SMALL_ICON_DP / DEFAULT_BIG_ICON_DP).coerceIn(18, 36)
         val gap = dp(card, CARD_GAP_DP)
-        val cell = dp(card, iconDp)
+        val cell = dp(card, BIG_ICON_DP)
         val stride = cell + gap
         val grid = FrameLayout(card.context).apply {
             setOnClickListener(expandClick)
@@ -671,7 +690,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val count = minOf(apps.size, 4)
         for (i in 0 until count) {
             val child: View = if (apps.size > 4 && i == 3) {
-                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), smallIconDp, expandClick)
+                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), SMALL_ICON_DP, expandClick)
             } else {
                 createAppIcon(activityContext, card, apps[i], cell, focusListener)
                     ?: continue
@@ -762,11 +781,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
         btv.callMethodSilently("setTextVisibility", false)
         btv.callMethodSilently("setCenterVertically", false)
         btv.apply {
-            text = null
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
             includeFontPadding = false
             compoundDrawablePadding = 0
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             minHeight = 0
             minimumHeight = 0
             minWidth = 0
@@ -891,8 +908,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
-        private const val DEFAULT_BIG_ICON_DP = 60
-        private const val SMALL_ICON_DP = 28
+        private const val BIG_ICON_DP = 56
+        private const val SMALL_ICON_DP = 24
 
         private val CATEGORY_ORDER = intArrayOf(
             CATEGORY_GAME,

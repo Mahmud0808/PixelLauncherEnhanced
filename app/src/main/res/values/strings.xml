@@ -226,10 +226,11 @@
     <string name="fixed_gesture_pill_desc">Keep the navigation pill fixed at the bottom when swiping apps</string>
     <string name="smart_drawer_title">Smart app grouping</string>
     <string name="smart_drawer_desc">Group apps by category in the app drawer</string>
-    <string name="smart_drawer_icon_size_title">Card icon size</string>
-    <string name="smart_drawer_groups_category">Custom app groups</string>
+    <string name="smart_drawer_groups_category">App groups</string>
     <string name="smart_drawer_add_group_title">Add app group</string>
     <string name="smart_drawer_add_group_desc">Create a custom group of apps</string>
+    <string name="smart_drawer_reset_groups_title">Reset to auto-groups</string>
+    <string name="smart_drawer_reset_groups_desc">Re-group all installed apps by category</string>
     <string name="smart_drawer_group_name_hint">Group name</string>
     <string name="smart_drawer_edit_group">Edit group</string>
     <string name="smart_drawer_delete_group">Delete</string>

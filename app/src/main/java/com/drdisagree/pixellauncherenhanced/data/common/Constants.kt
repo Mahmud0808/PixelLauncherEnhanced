@@ -186,7 +186,6 @@ object Constants {
     const val HIDE_NAVIGATION_SPACE = "xposed_hidenavigationspace"
     const val FIXED_GESTURE_PILL = "xposed_fixedgesturepill"
     const val SMART_DRAWER_ENABLED = "xposed_smartdrawerenabled"
-    const val SMART_DRAWER_ICON_SIZE = "xposed_smartdrawericonsize"
     const val SMART_DRAWER_GROUPS = "xposed_smartdrawergroups"
     const val QUICK_LAUNCH = "xposed_quicklaunch"
     const val PREVENT_WALLPAPER_DIMMING_RESTART = "xposed_preventwallpaperdimmingrestart"
