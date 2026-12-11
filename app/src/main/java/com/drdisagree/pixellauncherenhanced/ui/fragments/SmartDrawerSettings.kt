@@ -71,7 +71,7 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
     private fun seedAutoGroups(force: Boolean) {
         val ctx = context ?: return
         val pm = ctx.packageManager
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
             val autoGroups = withContext(Dispatchers.IO) {
                 if (!force && !RPrefs.getString(SMART_DRAWER_GROUPS, null).isNullOrBlank()) {
                     return@withContext null
@@ -159,7 +159,7 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
         val ctx = requireContext()
         val pm = ctx.packageManager
 
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
             val installedApps = withContext(Dispatchers.IO) {
                 val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 pm.queryIntentActivities(intent, 0)

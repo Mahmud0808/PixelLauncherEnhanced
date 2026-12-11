@@ -451,6 +451,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     param.result = null
                 }
             }
+
+        findClass("com.android.launcher3.allapps.ActivityAllAppsContainerView", suppressError = true)
+            .hookMethod("shouldContainerScroll")
+            .suppressError()
+            .runAfter { param ->
+                if (!enabled || param.result == true) return@runAfter
+                val rv = param.thisObject.callMethodSilently("getActiveRecyclerView") as? View ?: return@runAfter
+                if (!rv.canScrollVertically(-1)) {
+                    param.result = true
+                }
+            }
     }
 
     private fun groupApps(apps: List<Any>): List<SmartCategory> {
@@ -678,7 +689,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val expandClick = View.OnClickListener { expandCategory(category.id) }
         titleView.setOnClickListener(expandClick)
         preview.setOnClickListener(expandClick)
-        card.setOnClickListener(expandClick)
+        card.setOnClickListener(null)
+        card.isClickable = false
 
         val apps = category.apps
         val gap = dp(card, CARD_GAP_DP)
