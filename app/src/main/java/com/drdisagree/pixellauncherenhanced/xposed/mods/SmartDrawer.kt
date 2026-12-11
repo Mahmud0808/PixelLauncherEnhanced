@@ -29,6 +29,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
@@ -304,6 +305,35 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 }
             }
 
+        adapterClass
+            .hookMethod("onBindViewHolder")
+            .suppressError()
+            .runAfter { param ->
+                if (!enabled || expandedCategory == null) return@runAfter
+                val holder = param.args.getOrNull(0) ?: return@runAfter
+                if (holder in cardHolders || holder in headerHolders) return@runAfter
+                val position = param.args.getOrNull(1) as? Int ?: return@runAfter
+                val apps = param.thisObject.getFieldSilently("mApps") ?: return@runAfter
+                val item = (apps.getFieldSilently("mAdapterItems") as? List<*>)?.getOrNull(position) ?: return@runAfter
+                val viewType = item.getFieldSilently("viewType") as? Int ?: return@runAfter
+                if (viewType and SMART_VIEW_TYPE_MASK != 0) return@runAfter
+
+                val itemView = holder.getFieldSilently("itemView") as? View ?: return@runAfter
+                if (itemView.visibility != View.VISIBLE) return@runAfter
+                val rowIndex = (item.getFieldSilently("rowIndex") as? Int ?: 0).coerceIn(0, 4)
+                itemView.animate().cancel()
+                itemView.alpha = 0f
+                itemView.scaleX = 0.92f
+                itemView.scaleY = 0.92f
+                itemView.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180L)
+                    .setStartDelay(rowIndex * 25L)
+                    .start()
+            }
+
         val spanSizerClass = findClass(
             "com.android.launcher3.allapps.AllAppsGridAdapter\$GridSpanSizer",
             suppressError = true
@@ -353,7 +383,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
     }
 
     private fun hookStateReset() {
-        val stateManagerClass = findClass("com.android.launcher3.statemanager.StateManager", suppressError = true) ?: return
+        val stateManagerClass = findClass("com.android.launcher3.statemanager.StateManager", suppressError = true)
+        val allAppsStateClass = findClass("com.android.launcher3.uioverrides.states.AllAppsState", suppressError = true)
         val allAppsState = findClass("com.android.launcher3.LauncherState", suppressError = true)
             ?.getStaticFieldSilently("ALL_APPS")
 
@@ -366,6 +397,35 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 if (allAppsState != null && targetState !== allAppsState) {
                     expandedCategory = null
                     refreshLists()
+                }
+            }
+
+        allAppsStateClass
+            .hookMethod("onBackStarted", "onBackProgressed", "onBackCancelled")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled && expandedCategory != null) {
+                    param.result = null
+                }
+            }
+
+        allAppsStateClass
+            .hookMethod("onBackInvoked")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled && expandedCategory != null) {
+                    collapseCategory()
+                    param.result = null
+                }
+            }
+
+        findClass("com.android.launcher3.Launcher", suppressError = true)
+            .hookMethod("onBackPressed")
+            .suppressError()
+            .runBefore { param ->
+                if (enabled && expandedCategory != null) {
+                    collapseCategory()
+                    param.result = null
                 }
             }
     }
@@ -456,6 +516,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val padV = dp(parent, 8)
         val textColor = resolveAttrColor(ctx, android.R.attr.textColorPrimary, Color.WHITE)
         val subColor = resolveAttrColor(ctx, android.R.attr.textColorSecondary, Color.LTGRAY)
+        val chipColor = resolveAttrColor(
+            ctx,
+            ctx.resources.getIdentifier("allappsHeaderProtectionColor", "attr", ctx.packageName),
+            Color.argb(48, 255, 255, 255)
+        )
 
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -468,12 +533,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 setMargins(margin, margin, margin, margin)
             }
 
-            val backId = ctx.resources.getIdentifier("ic_arrow_back", "drawable", ctx.packageName)
             val back = ImageButton(ctx).apply {
-                setImageResource(if (backId != 0) backId else android.R.drawable.ic_menu_revert)
+                val arrow = ResourcesCompat.getDrawable(modRes, R.drawable.ic_arrow_back, null)?.mutate()
+                if (arrow != null) {
+                    setImageDrawable(arrow)
+                } else {
+                    val backId = ctx.resources.getIdentifier("ic_arrow_back", "drawable", ctx.packageName)
+                    setImageResource(if (backId != 0) backId else android.R.drawable.ic_menu_revert)
+                }
                 setColorFilter(textColor)
                 background = GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
+                    setColor(chipColor)
                     cornerRadius = dp(parent, 20).toFloat()
                 }
                 setOnClickListener { collapseCategory() }
@@ -689,9 +759,20 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
         btv.callMethodSilently("reset")
         btv.callMethodSilently("applyFromApplicationInfo", appInfo)
-        val drawable = btv.compoundDrawablesRelative.getOrNull(1)
-            ?: btv.compoundDrawables.getOrNull(1)
-            ?: return null
+        btv.callMethodSilently("setTextVisibility", false)
+        btv.callMethodSilently("setCenterVertically", false)
+        btv.apply {
+            text = null
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
+            includeFontPadding = false
+            compoundDrawablePadding = 0
+            gravity = Gravity.CENTER
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(0, 0, 0, 0)
+        }
 
         (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
             btv.setOnClickListener(it)
@@ -700,19 +781,25 @@ class SmartDrawer(context: Context) : ModPack(context) {
             btv.setOnLongClickListener(it)
         }
         focusListener?.let { btv.setOnFocusChangeListener(it) }
-        btv.alpha = 0f
 
-        val container = FrameLayout(parent.context)
-        container.addView(btv, FrameLayout.LayoutParams(size, size))
+        val topDrawable = btv.compoundDrawablesRelative.getOrNull(1) ?: btv.compoundDrawables.getOrNull(1)
+        val iconSize = topDrawable?.bounds?.width()?.takeIf { it > 0 }
+            ?: topDrawable?.intrinsicWidth?.takeIf { it > 0 }
+            ?: btv.findFieldInHierarchy("mIconSize")?.takeIf { it > 0 }
+            ?: size
 
-        val imageView = ImageView(parent.context).apply {
-            setImageDrawable(drawable)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = btv.text
-            setOnClickListener { btv.performClick() }
-            setOnLongClickListener { btv.performLongClick() }
+        val container = FrameLayout(parent.context).apply {
+            clipChildren = false
+            clipToPadding = false
         }
-        container.addView(imageView, FrameLayout.LayoutParams(size, size))
+        if (iconSize != size) {
+            val scale = size.toFloat() / iconSize.toFloat()
+            btv.pivotX = iconSize / 2f
+            btv.pivotY = iconSize / 2f
+            btv.scaleX = scale
+            btv.scaleY = scale
+        }
+        container.addView(btv, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         return container
     }
 
