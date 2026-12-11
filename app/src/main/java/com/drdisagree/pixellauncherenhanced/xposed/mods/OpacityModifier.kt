@@ -434,7 +434,10 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 val frost = param.thisObject.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost
                     ?: return@runBefore
                 if (frost.progress <= 0f) return@runBefore
-                if (param.thisObject.getFieldSilently("mFolderIcon")?.getFieldSilently("mBackgroundIsVisible") == true) {
+                val animatingClosed = param.thisObject.getFieldSilently("mIsAnimatingClosed") == true
+                if (!animatingClosed &&
+                    param.thisObject.getFieldSilently("mFolderIcon")?.getFieldSilently("mBackgroundIsVisible") == true
+                ) {
                     return@runBefore
                 }
 
@@ -475,7 +478,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .runBefore { param ->
                 val folder = param.args.getOrNull(2) ?: return@runBefore
                 val frost = folder.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost ?: return@runBefore
-                if (folderGlass() && frost.progress > 0f) param.result = null
+                if (folderGlass()) param.result = null
             }
 
         findClass("com.android.launcher3.folder.FolderIcon")
@@ -610,6 +613,13 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 } else {
                     clearFolderBlur()
                 }
+            }
+
+        folderClass
+            .hookMethod("closeComplete")
+            .suppressError()
+            .runAfter {
+                clearFolderBlur()
             }
 
         folderClass
@@ -981,7 +991,15 @@ class OpacityModifier(context: Context) : ModPack(context) {
                     BlurPanel.refreshAllSoon()
                     if (folderBlurAnimator !== animation) return
                     folderBlurAnimator = null
-                    if (target == 0f) clearFolderBlur() else if (frosted.home) WallpaperGlass.onOffsetsChanged()
+                    if (target == 0f) {
+                        val folder = frosted.let {
+                            // Keep frost alive while Folder is still animating closed; closeComplete clears it.
+                            instance?.get()?.folderFrost === it
+                        }
+                        if (!folder) clearFolderBlur()
+                    } else if (frosted.home) {
+                        WallpaperGlass.onOffsetsChanged()
+                    }
                 }
             })
             start()
