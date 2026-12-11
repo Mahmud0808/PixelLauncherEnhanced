@@ -1015,7 +1015,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
     private fun Any.isSearching(): Boolean {
         if ((getFieldSilently("mSearchResults") as? List<*>)?.isNotEmpty() == true) return true
-        if (getFieldSilently("mItemFilter") != null) return true
         if (callMethodSilently("hasSearchResults") == true) return true
         val allApps = getFieldSilently("mAllApps")
         if (allApps != null) {
