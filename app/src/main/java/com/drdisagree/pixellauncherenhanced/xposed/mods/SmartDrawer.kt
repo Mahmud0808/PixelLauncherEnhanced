@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.drdisagree.pixellauncherenhanced.R
@@ -422,8 +423,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 setMargins(margin, margin, margin, margin)
             }
 
+            val backId = ctx.resources.getIdentifier("ic_arrow_back", "drawable", ctx.packageName)
             val back = ImageButton(ctx).apply {
-                setImageResource(android.R.drawable.ic_menu_revert)
+                setImageResource(if (backId != 0) backId else android.R.drawable.ic_menu_revert)
                 setColorFilter(textColor)
                 background = GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
@@ -463,6 +465,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         (header.getExtraFieldSilently(HEADER_COUNT_VIEW) as? TextView)?.text =
             modRes.getString(R.string.smart_drawer_app_count, category.apps.size)
         header.setOnClickListener { collapseCategory() }
+        animateIn(header, 0L)
     }
 
     private fun createCardView(parent: ViewGroup): LinearLayout {
@@ -484,7 +487,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
                 cornerRadius = dp(parent, CARD_RADIUS_DP).toFloat()
             }
             clipToOutline = true
-            minimumHeight = dp(parent, 184)
+            minimumHeight = dp(parent, 196)
             layoutParams = ViewGroup.MarginLayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -562,6 +565,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
             }
             grid.addView(child, lp)
         }
+        if (bound == null) animateIn(card, 0L)
     }
 
     private fun createMiniCluster(
@@ -578,14 +582,11 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val gap = dp(parent, 4)
         val smallSize = dp(parent, SMALL_ICON_DP)
         val gridSize = smallSize * 2 + gap
-        val grid = FrameLayout(parent.context).apply {
-            clipChildren = false
-            clipToPadding = false
-        }
+        val grid = FrameLayout(parent.context)
         container.addView(grid, FrameLayout.LayoutParams(gridSize, gridSize, Gravity.CENTER))
 
         for (i in 0 until minOf(apps.size, 4)) {
-            val icon = createAppIcon(activityContext, grid, apps[i], smallSize, null, interactive = false) ?: continue
+            val icon = createMiniIcon(activityContext, grid, apps[i], smallSize) ?: continue
             val lp = FrameLayout.LayoutParams(smallSize, smallSize).apply {
                 leftMargin = (i % 2) * (smallSize + gap)
                 topMargin = (i / 2) * (smallSize + gap)
@@ -593,6 +594,35 @@ class SmartDrawer(context: Context) : ModPack(context) {
             grid.addView(icon, lp)
         }
         return container
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun createMiniIcon(
+        activityContext: Context,
+        parent: ViewGroup,
+        appInfo: Any,
+        size: Int
+    ): View? {
+        val layoutId = activityContext.resources.getIdentifier("all_apps_icon", "layout", activityContext.packageName)
+        if (layoutId == 0) return null
+        val btv = runCatching {
+            LayoutInflater.from(activityContext).inflate(layoutId, parent, false)
+        }.getOrNull() as? TextView ?: return null
+
+        btv.callMethodSilently("reset")
+        btv.callMethodSilently("applyFromApplicationInfo", appInfo)
+        val drawable = btv.compoundDrawablesRelative.getOrNull(1)
+            ?: btv.compoundDrawables.getOrNull(1)
+            ?: return null
+
+        return ImageView(parent.context).apply {
+            setImageDrawable(drawable)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            isClickable = false
+            isLongClickable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = ViewGroup.LayoutParams(size, size)
+        }
     }
 
     @SuppressLint("DiscouragedApi")
@@ -639,7 +669,14 @@ class SmartDrawer(context: Context) : ModPack(context) {
             icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-        val iconSize = (icon.getFieldSilently("mIconSize") as? Int)?.takeIf { it > 0 } ?: size
+        val topDrawable = (icon as? TextView)?.let {
+            it.compoundDrawablesRelative.getOrNull(1) ?: it.compoundDrawables.getOrNull(1)
+        }
+        val iconSize = topDrawable?.bounds?.width()?.takeIf { it > 0 }
+            ?: topDrawable?.intrinsicWidth?.takeIf { it > 0 }
+            ?: icon.findFieldInHierarchy("mIconSize")?.takeIf { it > 0 }
+            ?: size
+
         val wrapper = FrameLayout(parent.context).apply {
             clipChildren = false
             clipToPadding = false
@@ -653,6 +690,31 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }
         wrapper.addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         return wrapper
+    }
+
+    private fun Any.findFieldInHierarchy(name: String): Int? {
+        var cls: Class<*>? = javaClass
+        while (cls != null) {
+            val field = runCatching { cls.getDeclaredField(name) }.getOrNull()
+            if (field != null) {
+                field.isAccessible = true
+                return field.get(this) as? Int
+            }
+            cls = cls.superclass
+        }
+        return null
+    }
+
+    private fun animateIn(view: View, delay: Long) {
+        view.animate().cancel()
+        view.alpha = 0f
+        view.translationY = dp(view, 8).toFloat()
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(180L)
+            .setStartDelay(delay)
+            .start()
     }
 
     private fun expandCategory(category: Int) {
@@ -718,8 +780,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
-        private const val BIG_ICON_DP = 58
-        private const val SMALL_ICON_DP = 26
+        private const val BIG_ICON_DP = 60
+        private const val SMALL_ICON_DP = 28
 
         private val CATEGORY_ORDER = intArrayOf(
             CATEGORY_GAME,
