@@ -17,6 +17,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.restartLauncher
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethod
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.hasMethod
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
@@ -25,6 +26,8 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setField
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.WeakHashMap
 
 class TaskbarHandle(context: Context) : ModPack(context) {
 
@@ -34,6 +37,7 @@ class TaskbarHandle(context: Context) : ModPack(context) {
     private var stashedHandleViewObj: Any? = null
     private var mIsRegionDark: Boolean? = null
     private var taskbarManagerRef: WeakReference<Any>? = null
+    private val detachedControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
 
     private fun recreateTaskbar() {
         val manager = taskbarManagerRef?.get()
@@ -121,8 +125,25 @@ class TaskbarHandle(context: Context) : ModPack(context) {
             .suppressError()
             .runBefore { param ->
                 if (!mFixedPill || param.args.isEmpty()) return@runBefore
-                runCatching {
-                    param.args[0]?.callMethod("detachNavigationBarFromApp", true)
+                val controller = param.args[0] ?: return@runBefore
+                if (detachedControllers.add(controller)) {
+                    runCatching {
+                        val compat = controller.getFieldSilently("mController")
+                        if (compat != null) {
+                            compat.callMethodSilently("detachNavigationBarFromApp", true)
+                        } else {
+                            controller.callMethod("detachNavigationBarFromApp", true)
+                        }
+                    }
+                }
+            }
+
+        findClass("com.android.quickstep.RecentsAnimationController", suppressError = true)
+            .hookMethod("detachNavigationBarFromApp")
+            .suppressError()
+            .runBefore { param ->
+                if (mFixedPill && param.thisObject in detachedControllers) {
+                    param.result = null
                 }
             }
 
