@@ -225,6 +225,8 @@
     <string name="fixed_gesture_pill_title">Keep gesture indicator fixed</string>
     <string name="fixed_gesture_pill_desc">Keep the navigation pill fixed at the bottom when swiping apps</string>
     <string name="fixed_gesture_pill_restart_desc">Launcher restart is required to apply gesture indicator changes.</string>
+    <string name="disable_app_launch_blur_title">Disable app launch blur</string>
+    <string name="disable_app_launch_blur_summary">Skip fullscreen background blur when opening apps to reduce animation lag</string>
     <string name="smart_drawer_title">Smart app grouping</string>
     <string name="smart_drawer_desc">Group apps by category in the app drawer</string>
     <string name="smart_drawer_groups_category">App groups</string>

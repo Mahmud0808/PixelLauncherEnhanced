@@ -4,6 +4,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER3_PACK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.PIXEL_LAUNCHER_PACKAGE
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerMode
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerTabs
+import com.drdisagree.pixellauncherenhanced.xposed.mods.AppLaunchBlur
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerFolders
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartDrawer
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppSearchAlias
@@ -91,6 +92,7 @@ object EntryList {
         ShortcutBadge::class.java,
         NotificationDots::class.java,
         WallpaperZoom::class.java,
+        AppLaunchBlur::class.java,
         QuickLaunch::class.java,
         TaskbarHandle::class.java,
         DarkStatusbar::class.java,

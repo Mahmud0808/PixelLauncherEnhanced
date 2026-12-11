@@ -23,6 +23,13 @@
             app:iconSpaceReserved="false" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="false"
+            android:key="xposed_disableapplaunchblur"
+            android:summary="@string/disable_app_launch_blur_summary"
+            android:title="@string/disable_app_launch_blur_title"
+            app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
             android:key="xposed_developeroptions"
             android:summary="@string/developer_options_desc"
             android:title="@string/developer_options_title"
