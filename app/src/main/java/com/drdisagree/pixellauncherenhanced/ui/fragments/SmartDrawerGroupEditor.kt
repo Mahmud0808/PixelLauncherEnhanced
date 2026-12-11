@@ -270,8 +270,7 @@ class SmartDrawerGroupEditor : Fragment() {
                 .toMap()
 
             appList = withContext(Dispatchers.IO) {
-                HiddenApps.getAllLaunchableApps(emptySet())
-                    .distinctBy { it.packageName }
+                SmartDrawerStore.loadAllDrawerApps(requireContext())
                     .map { app ->
                         val selected = app.packageName in memberOrder
                         app.copy(

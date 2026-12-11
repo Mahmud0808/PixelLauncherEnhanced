@@ -11,12 +11,15 @@ import android.content.pm.ApplicationInfo.CATEGORY_SOCIAL
 import android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED
 import android.content.pm.ApplicationInfo.CATEGORY_VIDEO
 import android.content.pm.PackageManager
+import android.content.pm.LauncherApps
+import android.os.Process
+import android.os.UserManager
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
+import com.drdisagree.pixellauncherenhanced.data.model.AppInfoModel
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
-import com.drdisagree.pixellauncherenhanced.ui.fragments.HiddenApps
 import org.json.JSONArray
 
 object SmartDrawerStore {
@@ -91,6 +94,26 @@ object SmartDrawerStore {
         saveExcluded(excluded)
     }
 
+    fun loadAllDrawerApps(context: Context): List<AppInfoModel> {
+        val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return emptyList()
+        val userManager = context.getSystemService(UserManager::class.java)
+        val profiles = userManager?.userProfiles?.takeIf { it.isNotEmpty() } ?: listOf(Process.myUserHandle())
+        val seen = HashSet<String>()
+        val result = ArrayList<AppInfoModel>()
+
+        profiles.forEach { profile ->
+            runCatching { launcherApps.getActivityList(null, profile) }.getOrNull()?.forEach { info ->
+                val pkg = info.applicationInfo?.packageName ?: return@forEach
+                if (!seen.add(pkg)) return@forEach
+                val label = info.label?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+                val icon = runCatching { info.getBadgedIcon(0) }.getOrNull()
+                    ?: info.applicationInfo.loadIcon(context.packageManager)
+                result.add(AppInfoModel(label, pkg, icon, false))
+            }
+        }
+        return result
+    }
+
     fun syncNewApps(context: Context): List<DrawerFolder> {
         val groups = load().toMutableList()
         if (groups.isEmpty()) return groups
@@ -98,8 +121,7 @@ object SmartDrawerStore {
         val pm = context.packageManager
         var changed = false
 
-        HiddenApps.getAllLaunchableApps(emptySet())
-            .distinctBy { it.packageName }
+        loadAllDrawerApps(context)
             .filter { it.packageName !in known }
             .sortedBy { it.appName.lowercase() }
             .forEach { app ->
@@ -127,8 +149,7 @@ object SmartDrawerStore {
         val buckets = LinkedHashMap<Int, MutableList<String>>().apply {
             CATEGORY_ORDER.forEach { put(it, mutableListOf()) }
         }
-        HiddenApps.getAllLaunchableApps(emptySet())
-            .distinctBy { it.packageName }
+        loadAllDrawerApps(context)
             .sortedBy { it.appName.lowercase() }
             .forEach { app ->
                 val cat = resolveCategory(pm, app.packageName)
