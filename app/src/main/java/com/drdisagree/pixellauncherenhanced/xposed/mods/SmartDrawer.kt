@@ -35,11 +35,13 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.ui.fragments.SmartDrawerSettings
+import com.drdisagree.pixellauncherenhanced.utils.SmartDrawerStore
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime.modRes
@@ -83,6 +85,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
     private var pinnedEnabled = false
     private var pinnedPackages: List<String> = emptyList()
     private var customGroups: List<DrawerFolder> = emptyList()
+    private var excludedPackages: Set<String> = emptySet()
     private var expandedCategory: String? = null
     private val appLists: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
     private val cardHolders: MutableMap<Any, LinearLayout> = Collections.synchronizedMap(WeakHashMap())
@@ -101,6 +104,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
             pinnedEnabled = getBoolean(SMART_DRAWER_PINNED_ENABLED, false)
             pinnedPackages = SmartDrawerSettings.parsePinnedApps(getString(SMART_DRAWER_PINNED_APPS, null))
             customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
+            excludedPackages = SmartDrawerStore.parsePackageSet(getString(SMART_DRAWER_EXCLUDED_APPS, null))
         }
         if (!enabled) expandedCategory = null
 
@@ -108,7 +112,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
             SMART_DRAWER_ENABLED,
             SMART_DRAWER_PINNED_ENABLED,
             SMART_DRAWER_PINNED_APPS,
-            SMART_DRAWER_GROUPS -> mainHandler.post { refreshLists() }
+            SMART_DRAWER_GROUPS,
+            SMART_DRAWER_EXCLUDED_APPS -> mainHandler.post { refreshLists() }
         }
     }
 
@@ -518,7 +523,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     )
                 }
             }
-            return result
         }
 
         val pm = mContext.packageManager
@@ -528,18 +532,28 @@ class SmartDrawer(context: Context) : ModPack(context) {
         apps.forEach { app ->
             if (app in excluded) return@forEach
             val pkg = (app.getFieldSilently("componentName") as? ComponentName)?.packageName
+            if (customGroups.isNotEmpty() && pkg in excludedPackages) return@forEach
             val cat = resolveCategory(pm, pkg)
             buckets.getOrPut(cat) { mutableListOf() }.add(app)
         }
         buckets.entries.forEach { (cat, list) ->
             if (list.isEmpty()) return@forEach
-            result.add(
-                SmartCategory(
-                    id = "cat:$cat",
-                    title = categoryTitle(cat),
-                    apps = list.sortedWith(labelOrder)
+            val title = categoryTitle(cat)
+            val existingIdx = if (customGroups.isNotEmpty()) {
+                result.indexOfFirst { !it.isRow && it.title.equals(title, ignoreCase = true) }
+            } else -1
+            if (existingIdx >= 0) {
+                val existing = result[existingIdx]
+                result[existingIdx] = existing.copy(apps = existing.apps + list.sortedWith(labelOrder))
+            } else {
+                result.add(
+                    SmartCategory(
+                        id = "cat:$cat",
+                        title = title,
+                        apps = list.sortedWith(labelOrder)
+                    )
                 )
-            )
+            }
         }
         return result
     }

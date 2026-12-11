@@ -191,6 +191,7 @@ object Constants {
     const val SMART_DRAWER_PINNED_APPS = "xposed_smartdrawerpinnedapps"
     const val SMART_DRAWER_THEMED_ICONS = "xposed_smartdrawerthemedicons"
     const val SMART_DRAWER_FOLLOW_HOME_ICONS = "xposed_smartdrawerfollowhome"
+    const val SMART_DRAWER_EXCLUDED_APPS = "xposed_smartdrawerexcluded"
     const val QUICK_LAUNCH = "xposed_quicklaunch"
     const val PREVENT_WALLPAPER_DIMMING_RESTART = "xposed_preventwallpaperdimmingrestart"
     const val GLASS_PERFORMANCE_MODE = "xposed_glassperformancemode"

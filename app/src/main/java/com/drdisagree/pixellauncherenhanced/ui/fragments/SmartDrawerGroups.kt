@@ -161,12 +161,7 @@ class SmartDrawerGroups : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        val groups = SmartDrawerStore.load()
-        if (groups.isEmpty()) {
-            reseedGroups(force = false)
-        } else {
-            showGroups(groups)
-        }
+        reseedGroups(force = false)
     }
 
     private fun reseedGroups(force: Boolean) {

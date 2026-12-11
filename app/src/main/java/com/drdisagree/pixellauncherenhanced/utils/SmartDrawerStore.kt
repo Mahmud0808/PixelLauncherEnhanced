@@ -12,10 +12,12 @@ import android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED
 import android.content.pm.ApplicationInfo.CATEGORY_VIDEO
 import android.content.pm.PackageManager
 import com.drdisagree.pixellauncherenhanced.R
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.ui.fragments.HiddenApps
+import org.json.JSONArray
 
 object SmartDrawerStore {
 
@@ -46,26 +48,81 @@ object SmartDrawerStore {
         save(load().map { if (it.id == id) transform(it) else it })
     }
 
+    fun loadExcluded(): Set<String> = parsePackageSet(RPrefs.getString(SMART_DRAWER_EXCLUDED_APPS, null))
+
+    fun parsePackageSet(json: String?): Set<String> = runCatching {
+        val array = JSONArray(json ?: "[]")
+        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
+    }.getOrDefault(emptySet())
+
+    fun saveExcluded(excluded: Set<String>) {
+        RPrefs.putString(SMART_DRAWER_EXCLUDED_APPS, JSONArray(excluded.toList()).toString())
+    }
+
     fun delete(id: Int) {
-        save(load().filterNot { it.id == id })
+        val groups = load()
+        val removed = groups.firstOrNull { it.id == id }?.apps.orEmpty()
+        val remaining = groups.filterNot { it.id == id }
+        val stillPresent = remaining.flatMap { it.apps }.toSet()
+        val newlyExcluded = removed.filterNot { it in stillPresent }
+        if (newlyExcluded.isNotEmpty()) {
+            saveExcluded(loadExcluded() + newlyExcluded)
+        }
+        save(remaining)
     }
 
     fun toggleApp(id: Int, packageName: String, selected: Boolean) {
         val groups = load()
-        save(groups.map { group ->
+        val updated = groups.map { group ->
             when {
                 group.id == id && selected -> group.copy(apps = group.apps - packageName + packageName)
                 group.id == id -> group.copy(apps = group.apps - packageName)
                 selected -> group.copy(apps = group.apps - packageName)
                 else -> group
             }
-        })
+        }
+        save(updated)
+        val excluded = loadExcluded().toMutableSet()
+        if (selected) {
+            excluded.remove(packageName)
+        } else if (updated.none { packageName in it.apps }) {
+            excluded.add(packageName)
+        }
+        saveExcluded(excluded)
+    }
+
+    fun syncNewApps(context: Context): List<DrawerFolder> {
+        val groups = load().toMutableList()
+        if (groups.isEmpty()) return groups
+        val known = groups.flatMap { it.apps }.toSet() + loadExcluded()
+        val pm = context.packageManager
+        var changed = false
+
+        HiddenApps.getAllLaunchableApps(emptySet())
+            .distinctBy { it.packageName }
+            .filter { it.packageName !in known }
+            .sortedBy { it.appName.lowercase() }
+            .forEach { app ->
+                val cat = resolveCategory(pm, app.packageName)
+                val title = categoryTitle(context, cat)
+                val idx = groups.indexOfFirst { it.title.equals(title, ignoreCase = true) }
+                if (idx >= 0) {
+                    groups[idx] = groups[idx].copy(apps = groups[idx].apps + app.packageName)
+                } else {
+                    val nextId = (groups.maxOfOrNull { it.id } ?: 0) + 1
+                    groups.add(DrawerFolder(id = nextId, title = title, apps = listOf(app.packageName)))
+                }
+                changed = true
+            }
+        if (changed) save(groups)
+        return groups
     }
 
     fun seedAutoGroups(context: Context, force: Boolean = false): List<DrawerFolder> {
         if (!force && !RPrefs.getString(SMART_DRAWER_GROUPS, null).isNullOrBlank()) {
-            return load()
+            return syncNewApps(context)
         }
+        if (force) saveExcluded(emptySet())
         val pm = context.packageManager
         val buckets = LinkedHashMap<Int, MutableList<String>>().apply {
             CATEGORY_ORDER.forEach { put(it, mutableListOf()) }
