@@ -490,7 +490,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
                 val folderIcon = param.thisObject as View
                 if (folderIcon.getFieldSilently("mBackgroundIsVisible") == false || GestureMod.coversFolder(folderIcon)) {
-                    (folderIcon.getExtraFieldSilently(PREVIEW_BLUR) as? BlurPanel)?.markHidden()
+                    (folderIcon.getExtraFieldSilently(PREVIEW_BLUR) as? BlurPanel)?.markHidden(fadeOnRestore = false)
                     return@runBefore
                 }
 
@@ -982,7 +982,8 @@ class OpacityModifier(context: Context) : ModPack(context) {
             ?.takeIf { it > 0 }
             ?: DEFAULT_FOLDER_ANIMATION_DURATION
 
-        folderBlurAnimator = ValueAnimator.ofFloat(frosted.progress, target).apply {
+        val endProgress = if (target == 0f) 0.01f else target
+        folderBlurAnimator = ValueAnimator.ofFloat(frosted.progress, endProgress).apply {
             this.duration = duration
             interpolator = source?.interpolator ?: DecelerateInterpolator()
             addUpdateListener { frosted.progress = it.animatedValue as Float }

@@ -36,11 +36,13 @@ class BlurPanel(private val host: View) {
     private var hiddenSince = 0L
     private var recheckPending = false
     private var fade = 1f
+    private var fadeOnRestore = true
     private var fadeAnimator: ValueAnimator? = null
 
-    fun markHidden() {
+    fun markHidden(fadeOnRestore: Boolean = true) {
         if (!hidden) hiddenSince = SystemClock.uptimeMillis()
         hidden = true
+        this.fadeOnRestore = fadeOnRestore
     }
 
     fun waitForContent() {
@@ -130,7 +132,8 @@ class BlurPanel(private val host: View) {
         if (hidden) {
             hidden = false
             nudge = true
-            if (SystemClock.uptimeMillis() - hiddenSince > LONG_HIDE) fadeIn()
+            if (fadeOnRestore && SystemClock.uptimeMillis() - hiddenSince > LONG_HIDE) fadeIn()
+            fadeOnRestore = true
             refreshSoon()
         }
 
