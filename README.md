@@ -1,16 +1,36 @@
 ![HEAD](https://socialify.git.ci/Mahmud0808/PixelLauncherEnhanced/image?description=1&font=Jost&forks=1&issues=1&logo=https%3A%2F%2Fi.postimg.cc%2FL4c2ZS1x%2FPLEnhanced.png&name=1&owner=1&pattern=Transparent&pulls=1&stargazers=1&theme=Auto)
 
 <p align="center">
-Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exciting features for your launcher. Even though the name suggests it's for Pixel Launcher, it also fully supports Launcher3. From customizing the look to adding more functionality, this module enhances your launcher experience with minimal effort.
+<b>PLE-Next</b> is an active feature fork of <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced">Pixel Launcher Enhanced</a>, an Xposed module designed to unlock a variety of exciting features for Pixel Launcher and Launcher3.
 </p>
+
+## 🚀 Why PLE-Next?
+
+PLE-Next builds on top of Pixel Launcher Enhanced with a focus on **Smart App Grouping (Smart Drawer)** inspired by AxionOS Launcher3, rapid UI/UX polish, and experimental launcher enhancements that aren't available upstream yet:
+
+- **Smarter App Drawer Organization:** Replace or augment flat scrolling lists with categorized, auto-sized app group cards (Games, Social, Media, Productivity, News, Other, and custom groups).
+- **Deep Customization & Control:** Drag-and-drop group ordering, custom group icons/names, per-group app reordering, pinned apps row, and multi-profile app support.
+- **Native Visual Cohesion:** Window blur (`BlurPanels`) support on Smart Drawer cards, themed icons, and home screen icon style/shape matching (including frosted/glass icons).
+- **Safe Portability:** Built-in JSON backup & restore for Smart Drawer groups, order, and preferences.
+
 <br>
 <p align="center">
-  <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced/releases"><img src="https://img.shields.io/github/downloads/Mahmud0808/PixelLauncherEnhanced/total?color=%233DDC84&logo=android&logoColor=%23fff&style=for-the-badge" alt="Downloads"></a>
-  <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced"><img alt="Repo Size" src="https://img.shields.io/github/repo-size/Mahmud0808/PixelLauncherEnhanced?style=for-the-badge"></a>
-  <a href="https://t.me/DrDsProjects"><img src="https://img.shields.io/badge/Telegram-5K+-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
-  <br><br>
-  <a href="https://www.buymeacoffee.com/DrDisagree"><img src="https://github.com/Mahmud0808/Iconify/blob/beta/.github/resources/bmc-button.png" width="30%" alt="Buy me a coffee" /></a>
+  <a href="https://github.com/Hotaro26/PLE-Next/releases"><img src="https://img.shields.io/github/downloads/Hotaro26/PLE-Next/total?color=%233DDC84&logo=android&logoColor=%23fff&style=for-the-badge" alt="Downloads"></a>
+  <a href="https://github.com/Hotaro26/PLE-Next"><img alt="Repo Size" src="https://img.shields.io/github/repo-size/Hotaro26/PLE-Next?style=for-the-badge"></a>
+  <a href="https://t.me/DrDsProjects"><img src="https://img.shields.io/badge/Upstream%20Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
 </p>
+
+# ✨ New Features in PLE-Next
+
+- **Smart Drawer (Smart App Grouping)**
+  - Categorized app group cards with auto-fitted icon sizing (no edge cropping), smooth expand/collapse animations, swipe-down to close, and back-gesture navigation without flicker.
+  - **Window Blur Support:** Smart Drawer cards adapt to Android's "Allow window blurs" setting with translucent frosted panels.
+  - **Pinned Apps Row:** Optional pinned apps row at the top of the drawer.
+  - **Smart Drawer Manager:** Create, rename, drag-and-drop reorder, reset, and customize icons for app groups (matching the Drawer Folders UI).
+  - **Group App Editor:** Searchable app list (with scrolling search bar), strict group membership, multi-profile `LauncherApps` support, and **Reorder Mode** to sort enabled apps in any custom order.
+  - **Auto-Categorize New Installs:** Newly installed apps are automatically assigned to their matching Smart Drawer group while respecting excluded/unchecked apps.
+  - **Icon Styling Toggles:** Independent toggles for **Themed apps** and **Follow homescreen icons** (with launcher restart prompt).
+  - **Smart Drawer Backup & Restore:** Export and import Smart Drawer configuration as JSON directly in Smart Drawer Settings, plus inclusion in App Drawer Layout backup & restore.
 
 # 🌟 Feature List
 
@@ -103,6 +123,9 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | Tabs at the bottom                       |       ✅        |         ✅          |
 | Edit apps in built-in tabs               |       ✅        |         ✅          |
 | Disable app drawer                       |       ✅        |         ✅          |
+| Smart Drawer (smart app grouping)        |       ✅        |         ✅          |
+| Smart Drawer pinned apps row             |       ✅        |         ✅          |
+| Custom Smart Drawer group order & icons  |       ✅        |         ✅          |
 
 </details>
 
@@ -176,6 +199,8 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | Restore home screen layout |       ✅        |         ✅          |
 | Back up app drawer layout  |       ✅        |         ✅          |
 | Restore app drawer layout  |       ✅        |         ✅          |
+| Back up Smart Drawer       |       ✅        |         ✅          |
+| Restore Smart Drawer       |       ✅        |         ✅          |
 | Back up settings           |       ✅        |         ✅          |
 | Restore settings           |       ✅        |         ✅          |
 
@@ -203,7 +228,7 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 
 # 🔧 Installation
 
-1. Download and install [Pixel Launcher Enhanced APK](https://github.com/Mahmud0808/PixelLauncherEnhanced/releases).
+1. Download and install [PLE-Next APK](https://github.com/Hotaro26/PLE-Next/releases).
 
 2. Grant root access for Pixel Launcher Enhanced app.
 
