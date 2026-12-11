@@ -17,6 +17,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -24,12 +25,14 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
@@ -656,24 +659,35 @@ class SmartDrawer(context: Context) : ModPack(context) {
         animateIn(header, 0L)
     }
 
+    private fun cardBackground(context: Context): GradientDrawable {
+        val textColor = resolveAttrColor(context, android.R.attr.textColorPrimary, Color.WHITE)
+        val baseColor = resolveAttrColor(
+            context,
+            context.resources.getIdentifier("allappsHeaderProtectionColor", "attr", context.packageName),
+            Color.argb(48, 255, 255, 255)
+        )
+        val windowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+        val bgColor = if (windowBlur) ColorUtils.setAlphaComponent(baseColor, 140) else baseColor
+        return GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(context, CARD_RADIUS_DP).toFloat()
+            if (windowBlur) {
+                setStroke(dp(context, 1), ColorUtils.setAlphaComponent(textColor, 28))
+            }
+        }
+    }
+
     private fun createCardView(parent: ViewGroup, rowCard: Boolean = false): LinearLayout {
         val ctx = parent.context
         val margin = dp(parent, 6)
         val padding = dp(parent, CARD_PADDING_DP)
         val textColor = resolveAttrColor(ctx, android.R.attr.textColorPrimary, Color.WHITE)
-        val cardColor = resolveAttrColor(
-            ctx,
-            ctx.resources.getIdentifier("allappsHeaderProtectionColor", "attr", ctx.packageName),
-            Color.argb(48, 255, 255, 255)
-        )
 
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
-            background = GradientDrawable().apply {
-                setColor(cardColor)
-                cornerRadius = dp(parent, CARD_RADIUS_DP).toFloat()
-            }
+            background = cardBackground(ctx)
             clipToOutline = true
             minimumHeight = dp(parent, if (rowCard) 132 else 196)
             layoutParams = ViewGroup.MarginLayoutParams(
@@ -723,6 +737,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         if (bound != null && bound.sameContent(category)) return
 
         card.setExtraField(SMART_CATEGORY, category)
+        card.background = cardBackground(card.context)
         titleView.text = category.title
         card.contentDescription = category.title
         preview.removeAllViews()
@@ -989,7 +1004,10 @@ class SmartDrawer(context: Context) : ModPack(context) {
     }
 
     private fun dp(view: View, value: Int): Int =
-        Math.round(value * view.resources.displayMetrics.density)
+        dp(view.context, value)
+
+    private fun dp(context: Context, value: Int): Int =
+        Math.round(value * context.resources.displayMetrics.density)
 
     companion object {
         private const val DEFAULT_ICON_VIEW_TYPE = 1 shl 1

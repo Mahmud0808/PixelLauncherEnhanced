@@ -22,12 +22,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.drdisagree.pixellauncherenhanced.R
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.ui.base.ControlledPreferenceFragmentCompat
 import com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
+import com.drdisagree.pixellauncherenhanced.utils.LauncherUtils.restartLauncher
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.dpToPx
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +60,13 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
 
+        listOf(SMART_DRAWER_THEMED_ICONS, SMART_DRAWER_FOLLOW_HOME_ICONS).forEach { key ->
+            findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                promptRestartLauncher()
+                true
+            }
+        }
+
         findPreference<Preference>(SMART_DRAWER_PINNED_APPS)?.apply {
             updatePinnedSummary()
             setOnPreferenceClickListener {
@@ -80,6 +90,18 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
         } else {
             refreshGroupList()
         }
+    }
+
+    private fun promptRestartLauncher() {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.smart_drawer_restart_title)
+            .setMessage(R.string.smart_drawer_restart_desc)
+            .setPositiveButton(R.string.smart_drawer_restart_now) { _, _ ->
+                ctx.restartLauncher()
+            }
+            .setNegativeButton(R.string.smart_drawer_restart_later, null)
+            .show()
     }
 
     private fun Preference.updatePinnedSummary() {
