@@ -52,6 +52,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.TaskbarHandle
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIcons
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIconsColor
 import com.drdisagree.pixellauncherenhanced.xposed.mods.TopShadow
+import com.drdisagree.pixellauncherenhanced.xposed.mods.UnlockHomeAnimation
 import com.drdisagree.pixellauncherenhanced.xposed.mods.WallpaperZoom
 import com.drdisagree.pixellauncherenhanced.xposed.mods.BroadcastHook
 
@@ -95,6 +96,7 @@ object EntryList {
         NotificationDots::class.java,
         WallpaperZoom::class.java,
         AppLaunchBlur::class.java,
+        UnlockHomeAnimation::class.java,
         QuickLaunch::class.java,
         TaskbarHandle::class.java,
         DarkStatusbar::class.java,
