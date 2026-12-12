@@ -466,6 +466,8 @@ class IconGlass(context: Context) : ModPack(context) {
             }
 
             val drawerIcon = drawerSource()
+            val isFolder = host.folderIconSource() != null
+            val bsActive = batterySaver.enabled && (if (isFolder) batterySaver.folders else batterySaver.icons)
             val shape = lastIconShape?.takeIf { clip != null && !clip.isEmpty }
             if (shape != null) {
                 val shapeBounds = pathBounds(shape.path)
@@ -474,6 +476,23 @@ class IconGlass(context: Context) : ModPack(context) {
                 corner = shapeCorner(shape.path, shapeBounds)
             } else {
                 glassRect.set(rect)
+            }
+            if (bsActive) {
+                val bsColor = BatterySaverHelper.resolveFillColor(host.context, batterySaver, inner.alpha / 255f)
+                if (Color.alpha(bsColor) > 0) {
+                    batterySaverPaint.color = bsColor
+                    if (shape != null) {
+                        drawGlass(canvas, batterySaverPaint, shape)
+                    } else if (clip != null && !clip.isEmpty) {
+                        val save = canvas.save()
+                        canvas.clipPath(clip)
+                        canvas.drawPaint(batterySaverPaint)
+                        canvas.restoreToCount(save)
+                    } else {
+                        canvas.drawRoundRect(rect, corner, corner, batterySaverPaint)
+                    }
+                }
+                return
             }
             val shapeSave = shape?.let { canvas.save().also { canvas.concat(shapeMatrix) } }
             val glass = WallpaperGlass.canvasPaint(
