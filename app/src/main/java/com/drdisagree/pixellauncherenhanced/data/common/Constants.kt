@@ -34,6 +34,7 @@ object Constants {
     const val SHORTCUT_LABELS = "xposed_shortcutlabels"
     const val FOLDER_TAP_FIRST_APP = "xposed_foldertapfirstapp"
     const val FOLDER_COVER = "xposed_foldercover"
+    const val FOLDER_RESIZE = "xposed_folderresize"
     const val APP_DRAWER_BACKGROUND_OPACITY = "xposed_appdrawerbackgroundopacity"
     const val RECENTS_BACKGROUND_OPACITY = "xposed_recentsbackgroundopacity"
     const val DISABLE_RECENTS_LIVE_TILE = "xposed_disablerecentslivetile"

@@ -1,15 +1,22 @@
 package com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
+import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
+import com.drdisagree.pixellauncherenhanced.xposed.mods.FolderResize
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getStaticFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
+import java.lang.reflect.Method
 import java.nio.ByteBuffer
+import java.util.WeakHashMap
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -29,12 +36,57 @@ object FolderShape {
 
     private val probePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val cache = LinkedHashMap<List<Any?>, FloatArray>()
+    private val shapeCorners = WeakHashMap<Any, Pair<Float, Float>>()
+    private val shapePaths = WeakHashMap<Any, Pair<Float, Path>>()
+    private val addToPathMethods = HashMap<Class<*>, Method?>()
+
+    fun themeShape(context: Context): Any? {
+        val themeManager = findClass("com.android.launcher3.graphics.ThemeManager", suppressError = true)
+            ?.getStaticFieldSilently("INSTANCE")
+            ?.callMethodSilently("get", context)
+            ?: return null
+        return themeManager.getFieldSilently("iconState")?.getFieldSilently("folderShape")
+    }
+
+    fun corner(shape: Any, radius: Float): Float {
+        (shape.getFieldSilently("radiusRatio") as? Float)?.let { return radius * it }
+        if (shape.javaClass.simpleName.endsWith("Circle")) return radius
+
+        shapeCorners[shape]?.takeIf { it.first == radius }?.let { return it.second }
+        val path = Path()
+        if (!addToPath(shape, path, radius)) return radius
+        val bounds = RectF().also { path.computeBounds(it, true) }
+        if (bounds.isEmpty) return radius
+        return WallpaperGlass.pathCorner(path, bounds).also { shapeCorners[shape] = radius to it }
+    }
+
+    fun path(shape: Any, radius: Float): Path? {
+        shapePaths[shape]?.takeIf { it.first == radius }?.let { return it.second }
+        val path = Path()
+        if (!addToPath(shape, path, radius)) return null
+        shapePaths[shape] = radius to path
+        return path
+    }
+
+    fun addToPath(shape: Any, path: Path, radius: Float): Boolean {
+        val method = addToPathMethods.getOrPut(shape.javaClass) {
+            shape.javaClass.methods.firstOrNull { method ->
+                val types = method.parameterTypes
+                method.name == "addToPath" && types.size == 4 && types.count { it == Path::class.java } == 1 &&
+                        types.count { it == Float::class.javaPrimitiveType } == 3
+            }
+        } ?: return false
+        val floats = arrayOf(0f, 0f, radius).iterator()
+        val args = method.parameterTypes.map { if (it == Path::class.java) path else floats.next() }
+        return runCatching { method.invoke(shape, *args.toTypedArray()) }.isSuccess
+    }
 
     fun isEnlarged(folderIcon: View): Boolean {
         val info = folderIcon.tag ?: return false
-        val spanX = info.getFieldSilently("spanX") as? Int ?: 1
-        val spanY = info.getFieldSilently("spanY") as? Int ?: 1
-        return spanX > 1 || spanY > 1
+        val params = folderIcon.layoutParams
+        val spanX = params.getFieldSilently("cellHSpan") as? Int ?: info.getFieldSilently("spanX") as? Int ?: 1
+        val spanY = params.getFieldSilently("cellVSpan") as? Int ?: info.getFieldSilently("spanY") as? Int ?: 1
+        return spanX > 1 || spanY > 1 || FolderResize.drawnShape(folderIcon, RectF()) != null
     }
 
     fun draw(preview: Any, canvas: Canvas, paint: Paint) {
@@ -53,6 +105,7 @@ object FolderShape {
     }
 
     fun measure(folderIcon: View, preview: Any, shapeKey: Any?, out: RectF): Float? {
+        FolderResize.drawnShape(folderIcon, out)?.let { return it }
         val drawnCorner = preview.callMethodSilently("getDrawnCornerRadius") as? Float
         if (drawnCorner != null && drawnCorner > 0f) {
             out.setEmpty()

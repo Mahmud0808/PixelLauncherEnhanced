@@ -32,6 +32,7 @@ import com.drdisagree.pixellauncherenhanced.data.enums.HomeGesture
 import com.drdisagree.pixellauncherenhanced.xposed.core.RootProxyClient.connectRootProxy
 import com.drdisagree.pixellauncherenhanced.xposed.core.RootProxyClient.enqueueProxyCommand
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
+import com.drdisagree.pixellauncherenhanced.xposed.mods.FolderResize.Companion.isMultiSpan
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.VibrationUtils
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethod
@@ -137,6 +138,7 @@ class GestureMod(context: Context) : ModPack(context) {
                 val launcher = launcherRef?.get()
                 if (launcher.callMethodSilently("getDragController").callMethodSilently("isDragging") == true) return@runBefore
                 val folderIcon = param.thisObject.getFieldSilently("mFolderIcon") as? View ?: return@runBefore
+                if (folderIcon.isResized()) return@runBefore
                 if (coverDrawable(folderIcon) == null && firstFolderItem(folderIcon) == null) return@runBefore
                 param.result = null
                 folderIcon.post { openFirstFolderApp(folderIcon) }
@@ -387,7 +389,7 @@ class GestureMod(context: Context) : ModPack(context) {
                 val tapped = swipeTarget?.get()
                 swipeTarget = null
                 if (event.actionMasked == MotionEvent.ACTION_UP && !swipeConsumed && tapped != null &&
-                    folderTapFirstApp && folderIconClass?.isInstance(tapped) == true &&
+                    folderTapFirstApp && folderIconClass?.isInstance(tapped) == true && !tapped.isResized() &&
                     event.eventTime - swipeDownTime < ViewConfiguration.getLongPressTimeout() &&
                     hypot(event.rawX - swipeDownX, event.rawY - swipeDownY) < ViewConfiguration.get(mContext).scaledTouchSlop &&
                     isReadyForIcon(tapped)
@@ -432,7 +434,7 @@ class GestureMod(context: Context) : ModPack(context) {
     }
 
     private fun hasSwipe(target: View): Boolean {
-        if (folderIconClass?.isInstance(target) == true) return folderTapFirstApp
+        if (folderIconClass?.isInstance(target) == true) return folderTapFirstApp && !target.isResized()
         val key = swipeKey(target) ?: return false
         return swipeActions[key]?.isNotEmpty() == true
     }
@@ -504,8 +506,10 @@ class GestureMod(context: Context) : ModPack(context) {
         (folderIcon.getFieldSilently("mPreviewItemManager")?.getFieldSilently("mFirstPageParams") as? List<*>)
             ?.firstOrNull { it?.getFieldSilently("drawable") is Drawable && it.getFieldSilently("item") != null }
 
+    private fun View.isResized(): Boolean = FolderResize.enabled && isMultiSpan()
+
     private fun canCover(folderIcon: View): Boolean =
-        coverDrawable(folderIcon) != null && folderIcon.getFieldSilently("mBackground").folderPreviewBounds(previewBounds)
+        !folderIcon.isResized() && coverDrawable(folderIcon) != null && folderIcon.getFieldSilently("mBackground").folderPreviewBounds(previewBounds)
 
     private fun coverDrawable(folderIcon: View): Drawable? {
         firstPreviewParams(folderIcon)?.let { return it.getFieldSilently("drawable") as? Drawable }

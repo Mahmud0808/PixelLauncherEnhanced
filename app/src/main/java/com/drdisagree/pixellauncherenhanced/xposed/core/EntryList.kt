@@ -27,6 +27,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerHandle
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerScrollbar
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerSearchbar
 import com.drdisagree.pixellauncherenhanced.xposed.mods.FreeformMod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.FolderResize
 import com.drdisagree.pixellauncherenhanced.xposed.mods.GestureMod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.GridOptions
 import com.drdisagree.pixellauncherenhanced.xposed.mods.HideApps
@@ -67,6 +68,7 @@ object EntryList {
         OpacityModifier::class.java,
         BlurPanels::class.java,
         GestureMod::class.java,
+        FolderResize::class.java,
         HotseatMod::class.java,
         SearchPillAboveDock::class.java,
         FreeformMod::class.java,
