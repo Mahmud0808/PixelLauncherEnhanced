@@ -20,8 +20,6 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_FILL_STYLE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_FOLDERS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ICONS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_LOCKSCREEN_NOTIF
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_LOCKSCREEN_SHORTCUT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_OPACITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_OPTIONS_POPUP
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_SEARCH_BAR
@@ -49,8 +47,6 @@ object BatterySaverHelper {
         val smartspace: Boolean = true,
         val appPopup: Boolean = true,
         val optionsPopup: Boolean = true,
-        val lockscreenShortcut: Boolean = true,
-        val lockscreenNotif: Boolean = true
     )
 
     fun readConfig(prefs: SharedPreferences): Config = Config(
@@ -69,8 +65,6 @@ object BatterySaverHelper {
         smartspace = prefs.getBoolean(BATTERY_SAVER_SMARTSPACE, true),
         appPopup = prefs.getBoolean(BATTERY_SAVER_APP_POPUP, true),
         optionsPopup = prefs.getBoolean(BATTERY_SAVER_OPTIONS_POPUP, true),
-        lockscreenShortcut = prefs.getBoolean(BATTERY_SAVER_LOCKSCREEN_SHORTCUT, true),
-        lockscreenNotif = prefs.getBoolean(BATTERY_SAVER_LOCKSCREEN_NOTIF, true)
     )
 
     fun isBatterySaverKey(key: String?): Boolean = key != null && key.startsWith("xposed_batterysaver")

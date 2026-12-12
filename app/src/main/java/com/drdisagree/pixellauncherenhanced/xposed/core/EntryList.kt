@@ -2,7 +2,6 @@ package com.drdisagree.pixellauncherenhanced.xposed.core
 
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER3_PACKAGE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.PIXEL_LAUNCHER_PACKAGE
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SYSTEMUI_PACKAGE
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerMode
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppDrawerTabs
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppLaunchBlur
@@ -47,10 +46,6 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.QuickLaunch
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SearchPillAboveDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ShortcutBadge
 import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartSpace
-import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIBackArrow
-import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUILockscreenNotificationBlur
-import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUILockscreenShortcutBlur
-import com.drdisagree.pixellauncherenhanced.xposed.mods.SystemUIUnlockRipple
 import com.drdisagree.pixellauncherenhanced.xposed.mods.TaskbarHandle
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIcons
 import com.drdisagree.pixellauncherenhanced.xposed.mods.ThemedIconsColor
@@ -122,13 +117,6 @@ object EntryList {
             PIXEL_LAUNCHER_PACKAGE,
             LAUNCHER3_PACKAGE -> {
                 modPacks.addAll(launcherModPacks)
-            }
-
-            SYSTEMUI_PACKAGE -> {
-                modPacks.add(SystemUIBackArrow::class.java)
-                modPacks.add(SystemUILockscreenNotificationBlur::class.java)
-                modPacks.add(SystemUILockscreenShortcutBlur::class.java)
-                modPacks.add(SystemUIUnlockRipple::class.java)
             }
         }
 

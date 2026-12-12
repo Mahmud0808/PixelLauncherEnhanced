@@ -231,8 +231,6 @@
     <string name="unlock_home_animation_desc">Animate icons and widgets into place when unlocking to the home screen</string>
     <string name="unlock_home_animation_speed_title">Animation speed</string>
     <string name="unlock_home_animation_intensity_title">Scatter intensity</string>
-    <string name="disable_unlock_ripple_title">Disable unlock light ripple</string>
-    <string name="disable_unlock_ripple_desc">Disable the SystemUI light ripple effect when unlocking (requires SystemUI scope)</string>
     <string name="smart_drawer_reset_on_close_title">Reset to main drawer on close</string>
     <string name="smart_drawer_reset_on_close_desc">Return to the main app groups when closing the app drawer from a submenu</string>
     <string name="section_popups_title">Popups</string>
@@ -826,10 +824,6 @@
     <string name="changelog_failed_desc">Check your connection and try again</string>
     <string name="changelog_installed">Installed</string>
     <string name="changelog_latest">Latest</string>
-    <string name="lockscreen_shortcut_blur_title">Lockscreen shortcut background</string>
-    <string name="lockscreen_shortcut_blur_desc">Customize bottom lockscreen shortcuts blur (requires System UI in LSPosed scope)</string>
-    <string name="lockscreen_notif_blur_title">Lockscreen notification background</string>
-    <string name="lockscreen_notif_blur_desc">Customize lockscreen-only notification cards blur (requires System UI in LSPosed scope)</string>
     <string name="fragment_battery_saver_title">Battery saver</string>
     <string name="dashboard_battery_saver_short">Disable blurs to save battery</string>
     <string name="battery_saver_title">Enable battery saver</string>

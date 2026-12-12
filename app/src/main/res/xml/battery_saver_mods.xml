@@ -129,18 +129,6 @@
             android:title="@string/options_popup_background_title"
             app:iconSpaceReserved="false" />
 
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
-            android:defaultValue="true"
-            android:key="xposed_batterysaver_lockscreenshortcut"
-            android:title="@string/lockscreen_shortcut_blur_title"
-            app:iconSpaceReserved="false" />
-
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
-            android:defaultValue="true"
-            android:key="xposed_batterysaver_lockscreennotif"
-            android:title="@string/lockscreen_notif_blur_title"
-            app:iconSpaceReserved="false" />
-
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
 </PreferenceScreen>

@@ -12,7 +12,6 @@ object Constants {
     const val FRAMEWORK_PACKAGE = "android"
     const val PIXEL_LAUNCHER_PACKAGE = "com.google.android.apps.nexuslauncher"
     const val LAUNCHER3_PACKAGE = "com.android.launcher3"
-    const val SYSTEMUI_PACKAGE = "com.android.systemui"
 
     // Preferences
     const val VIBRATE_UI = "vibrate_ui"
@@ -209,13 +208,6 @@ object Constants {
     const val UNLOCK_HOME_ANIMATION = "xposed_unlockhomeanimation"
     const val UNLOCK_HOME_ANIMATION_SPEED = "xposed_unlockhomeanimationspeed"
     const val UNLOCK_HOME_ANIMATION_INTENSITY = "xposed_unlockhomeanimationintensity"
-    const val DISABLE_UNLOCK_RIPPLE = "xposed_disableunlockripple"
-    const val LOCKSCREEN_SHORTCUT_BACKGROUND = "xposed_lockscreenshortcutbackground"
-    const val LOCKSCREEN_SHORTCUT_BLUR_RADIUS = "xposed_lockscreenshortcutblurradius"
-    const val LOCKSCREEN_SHORTCUT_BLUR_TINT = "xposed_lockscreenshortcutblurtint"
-    const val LOCKSCREEN_NOTIF_BACKGROUND = "xposed_lockscreennotifbackground"
-    const val LOCKSCREEN_NOTIF_BLUR_RADIUS = "xposed_lockscreennotifblurradius"
-    const val LOCKSCREEN_NOTIF_BLUR_TINT = "xposed_lockscreennotifblurtint"
     const val BATTERY_SAVER_ENABLED = "xposed_batterysaver"
     const val BATTERY_SAVER_COLOR_SCHEME = "xposed_batterysavercolorscheme"
     const val BATTERY_SAVER_CUSTOM_COLOR = "xposed_batterysavercustomcolor"
@@ -231,8 +223,6 @@ object Constants {
     const val BATTERY_SAVER_SMARTSPACE = "xposed_batterysaver_smartspace"
     const val BATTERY_SAVER_APP_POPUP = "xposed_batterysaver_apppopup"
     const val BATTERY_SAVER_OPTIONS_POPUP = "xposed_batterysaver_optionspopup"
-    const val BATTERY_SAVER_LOCKSCREEN_SHORTCUT = "xposed_batterysaver_lockscreenshortcut"
-    const val BATTERY_SAVER_LOCKSCREEN_NOTIF = "xposed_batterysaver_lockscreennotif"
 
     const val UPDATE_AUTO_CHECK = "update_autocheck"
     const val UPDATE_CACHE = "update_cache"
