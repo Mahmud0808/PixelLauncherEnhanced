@@ -934,6 +934,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }.getOrNull() as? TextView ?: return null
 
         btv.callMethodSilently("reset")
+        btv.setFieldSilently("mIconSize", size)
         btv.callMethodSilently("applyFromApplicationInfo", appInfo)
         btv.callMethodSilently("setTextVisibility", false)
         btv.callMethodSilently("setCenterVertically", false)
@@ -942,12 +943,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
             includeFontPadding = false
             compoundDrawablePadding = 0
-            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            gravity = Gravity.CENTER
             minHeight = 0
             minimumHeight = 0
             minWidth = 0
             minimumWidth = 0
             setPadding(0, 0, 0, 0)
+            val iconDrawable = compoundDrawablesRelative.getOrNull(1) ?: compoundDrawables.getOrNull(1)
+            if (iconDrawable != null && (iconDrawable.bounds.width() != size || iconDrawable.bounds.height() != size)) {
+                iconDrawable.setBounds(0, 0, size, size)
+                setCompoundDrawablesRelative(null, iconDrawable, null, null)
+            }
         }
 
         (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
