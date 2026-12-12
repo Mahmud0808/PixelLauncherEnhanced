@@ -135,6 +135,17 @@ object GlassShader {
         uniform float3 arrow;
         uniform shader apps;
         uniform float useApps;
+        uniform float rowFill;
+        uniform float2 fillProbe;
+
+        float4 probeFill(float y) {
+            float row = clamp(y, fillProbe.y, size.y - fillProbe.y);
+            half4 left = content.eval(float2(fillProbe.x, row));
+            if (left.a > 0.2) return float4(left);
+            half4 right = content.eval(float2(size.x - fillProbe.x, row));
+            if (right.a > 0.2) return float4(right);
+            return float4(0.0);
+        }
 
         float cover(float2 p) {
             if (arrow.z != 0.0 && p.x >= arrow.x && p.x <= arrow.y) {
@@ -149,13 +160,18 @@ object GlassShader {
             if (c.a < 0.004) return half4(0.0);
             float4 pc = float4(c);
             float4 fill = float4(fillColor, 1.0);
+            if (rowFill > 0.5) {
+                fill = probeFill(coord.y);
+                if (fill.a < 0.2) return c;
+            }
             float4 above = (pc - fill) / max(1.0 - fill, 0.0001);
             float4 below = (fill - pc) / max(fill, 0.0001);
             float4 k = mix(below, above, step(fill, pc));
             float key = clamp(max(max(k.r, k.g), max(k.b, k.a)), 0.0, 1.0);
             if (key > 0.999) return c;
+            float3 fillTone = fill.rgb / max(fill.a, 0.0001);
 
-            float3 tintColor = float3(tint.rgb);
+            float3 tintColor = rowFill > 0.5 ? fillTone : float3(tint.rgb);
             float limit = 0.5 * fill.a;
             float dist = edge;
             float2 normal = float2(0.0);
