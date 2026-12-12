@@ -2,8 +2,6 @@ package com.drdisagree.pixellauncherenhanced.xposed.mods
 
 import android.animation.AnimatorSet
 import android.content.Context
-import android.os.Build
-import android.view.SurfaceControl
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_APP_LAUNCH_BLUR
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
@@ -12,6 +10,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
@@ -23,47 +22,23 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
 
     private var mDisableAppLaunchBlur = false
     private val transitionManagers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
-    private val blurLayerBuilders: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
-    private val blurLayerSurfaces: MutableSet<SurfaceControl> = Collections.newSetFromMap(WeakHashMap())
-    private val depthControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
-    private val stateManagers: MutableMap<Any, Any> = WeakHashMap()
+    private val stateManagers: MutableMap<Any, Any?> = WeakHashMap()
 
     private fun Any.findStateManager(): Any? {
-        stateManagers[this]?.let { return it }
-        (getFieldSilently("mLauncher") ?: getFieldSilently("mActivity"))
-            ?.callMethodSilently("getStateManager")
-            ?.also { stateManagers[this] = it }
-            ?.let { return it }
-        var cls: Class<*>? = this::class.java
-        while (cls != null && cls != Any::class.java) {
-            for (f in cls.declaredFields) {
-                if (f.type.isPrimitive) continue
-                val value = runCatching {
-                    f.isAccessible = true
-                    f.get(this)
-                }.getOrNull() ?: continue
-                value.callMethodSilently("getStateManager")?.let {
-                    stateManagers[this] = it
-                    return it
-                }
-            }
-            cls = cls.superclass
-        }
-        return null
+        if (stateManagers.containsKey(this)) return stateManagers[this]
+        val container = getAnyFieldSilently("mLauncher", "mActivity", "mContainer")
+        val stateManager = container?.callMethodSilently("getStateManager")
+            ?: container?.getFieldSilently("mStateManager")
+        stateManagers[this] = stateManager
+        return stateManager
     }
 
     private fun Any.isOverviewOrAllApps(): Boolean {
         val stateManager = findStateManager() ?: return false
-        val current = (stateManager.getFieldSilently("mState")
-            ?: stateManager.callMethodSilently("getState"))?.toString().orEmpty()
-        val stable = stateManager.getFieldSilently("mCurrentStableState")?.toString().orEmpty()
-        val target = stateManager.callMethodSilently("getTargetState")?.toString().orEmpty()
-        return current.contains("Overview", ignoreCase = true) ||
-            current.contains("AllApps", ignoreCase = true) ||
-            stable.contains("Overview", ignoreCase = true) ||
-            stable.contains("AllApps", ignoreCase = true) ||
-            target.contains("Overview", ignoreCase = true) ||
-            target.contains("AllApps", ignoreCase = true)
+        return listOf("mState", "mCurrentStableState").any { field ->
+            val name = stateManager.getFieldSilently(field)?.toString().orEmpty()
+            name.contains("Overview", ignoreCase = true) || name.contains("AllApps", ignoreCase = true)
+        }
     }
 
     override fun updatePrefs(vararg key: String) {
@@ -125,7 +100,6 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
                 .hookMethod("applyDepthAndBlur")
                 .suppressError()
                 .runBefore { param ->
-                    depthControllers.add(param.thisObject)
                     if (!mDisableAppLaunchBlur) return@runBefore
                     if (!param.thisObject.isOverviewOrAllApps()) {
                         val savedRadius = param.thisObject.getFieldSilently("mMaxBlurRadius") as? Int
@@ -140,39 +114,6 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
                     if (savedRadius != null) {
                         param.thisObject.setFieldSilently("mMaxBlurRadius", savedRadius)
                         param.thisObject.setExtraField(SAVED_DEPTH_MAX_BLUR, null)
-                    }
-                }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SurfaceControl.Builder::class.java
-                .hookMethod("setName")
-                .parameters(String::class.java)
-                .suppressError()
-                .runAfter { param ->
-                    if (param.args.getOrNull(0) == "Blur layer") {
-                        blurLayerBuilders.add(param.thisObject)
-                    }
-                }
-
-            SurfaceControl.Builder::class.java
-                .hookMethod("build")
-                .suppressError()
-                .runAfter { param ->
-                    if (param.thisObject in blurLayerBuilders) {
-                        (param.result as? SurfaceControl)?.let { blurLayerSurfaces.add(it) }
-                    }
-                }
-
-            SurfaceControl.Transaction::class.java
-                .hookMethod("setBackgroundBlurRadius")
-                .parameters(SurfaceControl::class.java, Int::class.javaPrimitiveType!!)
-                .suppressError()
-                .runBefore { param ->
-                    if (!mDisableAppLaunchBlur) return@runBefore
-                    val surface = param.args.getOrNull(0) as? SurfaceControl ?: return@runBefore
-                    if (surface in blurLayerSurfaces && depthControllers.none { it.isOverviewOrAllApps() }) {
-                        param.args[1] = 0
                     }
                 }
         }
