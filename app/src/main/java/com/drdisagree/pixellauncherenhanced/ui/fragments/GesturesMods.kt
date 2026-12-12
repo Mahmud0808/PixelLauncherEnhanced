@@ -11,7 +11,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOUBLE_TAP_TO_SLEEP
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.FIXED_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_GESTURE_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_NAVIGATION_SPACE
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
@@ -22,9 +21,7 @@ import com.drdisagree.pixellauncherenhanced.ui.base.ControlledPreferenceFragment
 import com.drdisagree.pixellauncherenhanced.ui.preferences.ListPreference
 import com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
 import com.drdisagree.pixellauncherenhanced.utils.ExpressiveDialog
-import com.drdisagree.pixellauncherenhanced.utils.LauncherUtils.restartLauncher
 import com.drdisagree.pixellauncherenhanced.utils.ShortcutPicker
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,12 +57,6 @@ class GesturesMods : ControlledPreferenceFragmentCompat() {
                 true
             }
 
-        findPreference<SwitchPreference>(FIXED_GESTURE_PILL)?.onPreferenceChangeListener =
-            Preference.OnPreferenceChangeListener { _, _ ->
-                promptRestartLauncher()
-                true
-            }
-
         HomeGesture.entries.forEach { gesture ->
             findPreference<ListPreference>(gesture.key)?.apply {
                 updateSummary(this, gesture, value)
@@ -88,18 +79,6 @@ class GesturesMods : ControlledPreferenceFragmentCompat() {
                 }
             }
         }
-    }
-
-    private fun promptRestartLauncher() {
-        val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle(R.string.smart_drawer_restart_title)
-            .setMessage(R.string.fixed_gesture_pill_restart_desc)
-            .setPositiveButton(R.string.smart_drawer_restart_now) { _, _ ->
-                ctx.restartLauncher()
-            }
-            .setNegativeButton(R.string.smart_drawer_restart_later, null)
-            .show()
     }
 
     private fun migrateDoubleTapToSleep() {

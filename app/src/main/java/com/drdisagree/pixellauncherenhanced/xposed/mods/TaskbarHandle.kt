@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Insets
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FIXED_GESTURE_PILL
@@ -26,8 +25,6 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setField
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import java.lang.ref.WeakReference
-import java.util.Collections
-import java.util.WeakHashMap
 
 class TaskbarHandle(context: Context) : ModPack(context) {
 
@@ -37,8 +34,6 @@ class TaskbarHandle(context: Context) : ModPack(context) {
     private var stashedHandleViewObj: Any? = null
     private var mIsRegionDark: Boolean? = null
     private var taskbarManagerRef: WeakReference<Any>? = null
-    private val detachedControllers: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
-    private var allowingDetachOnce = false
 
     private fun recreateTaskbar() {
         val manager = taskbarManagerRef?.get()
@@ -52,17 +47,12 @@ class TaskbarHandle(context: Context) : ModPack(context) {
         Xprefs.apply {
             mHidePill = getBoolean(HIDE_GESTURE_PILL, false)
             mHideNavSpace = mHidePill && getBoolean(HIDE_NAVIGATION_SPACE, false)
-            mFixedPill = getBoolean(FIXED_GESTURE_PILL, false)
+            mFixedPill = !mHidePill && getBoolean(FIXED_GESTURE_PILL, false)
         }
 
         when (key.firstOrNull()) {
             HIDE_GESTURE_PILL -> updateHandleColor(true)
             HIDE_NAVIGATION_SPACE -> Handler(Looper.getMainLooper()).post { recreateTaskbar() }
-            FIXED_GESTURE_PILL -> if (mFixedPill) {
-                (stashedHandleViewObj as? View)?.let { view ->
-                    view.post { view.translationY = 0f }
-                }
-            }
         }
     }
 
@@ -103,51 +93,12 @@ class TaskbarHandle(context: Context) : ModPack(context) {
                 mIsRegionDark = param.args[0] as? Boolean
             }
 
-        View::class.java
-            .hookMethod("setTranslationY")
-            .parameters(Float::class.javaPrimitiveType!!)
-            .runBefore { param ->
-                if (mFixedPill && stashedHandleViewClass?.isInstance(param.thisObject) == true) {
-                    param.args[0] = 0f
-                }
-            }
-
-        findClass("com.android.launcher3.taskbar.StashedHandleViewController", suppressError = true)
-            .hookMethod("setTranslationYForSwipe")
-            .suppressError()
-            .runBefore { param ->
-                if (mFixedPill && param.args.isNotEmpty()) {
-                    param.args[0] = 0f
-                }
-            }
-
         findClass("com.android.quickstep.AbsSwipeUpHandler", suppressError = true)
             .hookMethod("onRecentsAnimationStart")
             .suppressError()
             .runBefore { param ->
-                if (!mFixedPill || param.args.isEmpty()) return@runBefore
-                val controller = param.args[0] ?: return@runBefore
-                val compat = controller.getFieldSilently("mController")
-                val target = compat ?: controller
-                if (detachedControllers.add(target)) {
-                    allowingDetachOnce = true
-                    try {
-                        runCatching {
-                            target.callMethod("detachNavigationBarFromApp", true)
-                        }
-                    } finally {
-                        allowingDetachOnce = false
-                    }
-                }
-            }
-
-        findClass("com.android.systemui.shared.system.RecentsAnimationControllerCompat", suppressError = true)
-            .hookMethod("detachNavigationBarFromApp")
-            .suppressError()
-            .runBefore { param ->
-                if (mFixedPill && !allowingDetachOnce && param.thisObject in detachedControllers) {
-                    param.result = null
-                }
+                if (!mFixedPill) return@runBefore
+                param.args.firstOrNull()?.callMethodSilently("detachNavigationBarFromApp", true)
             }
 
         findClass("com.android.quickstep.RemoteAnimationTargets", suppressError = true)
