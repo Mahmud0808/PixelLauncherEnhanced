@@ -1492,10 +1492,12 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         val shape = target.panelShape()
         val ownRadius = shape?.cornerRadius?.takeIf { it > 0f }
-        val cornerRadius = ownRadius ?: widgetCornerRadius()
+        val enforced = enforcedCorner(rect)
+        val cornerRadius = maxOf(ownRadius ?: widgetCornerRadius(), enforced ?: 0f)
         val corner = minOf(cornerRadius, minOf(rect.width(), rect.height()) / 2f)
-        val cornerRadii = shape?.perCornerRadii(rect)
-            ?: if (ownRadius == null) frameRadii(rect, corner) ?: target.joinedRadii(corner) else null
+        val cornerRadii = (shape?.perCornerRadii(rect)
+            ?: if (ownRadius == null) frameRadii(rect, corner) ?: target.joinedRadii(corner) else null)
+            ?.also { radii -> if (enforced != null) for (i in radii.indices) radii[i] = maxOf(radii[i], corner) }
 
         val layer = if (mask != null) canvas.saveLayer(rect, null) else -1
 
@@ -1544,6 +1546,19 @@ class BlurPanels(context: Context) : ModPack(context) {
             outline = panelStyle().takeUnless { liquid },
             cornerRadii = cornerRadii
         )
+    }
+
+    private fun View.enforcedCorner(bounds: RectF): Float? {
+        if (!clipToOutline) return null
+        val enforced = (getFieldSilently("isCornerRadiusEnforced") ?: getFieldSilently("mIsCornerRadiusEnforced")) as? Boolean
+        if (enforced != true) return null
+        val radius = (getFieldSilently("enforcedCornerRadius") ?: getFieldSilently("mEnforcedCornerRadius")) as? Float
+        if (radius == null || radius <= 0f) return null
+        val area = (getFieldSilently("enforcedRectangle") ?: getFieldSilently("mEnforcedRectangle")) as? Rect ?: return null
+        if (abs(area.left - bounds.left) > FRAME_EDGE_SLACK || abs(area.top - bounds.top) > FRAME_EDGE_SLACK ||
+            abs(area.right - bounds.right) > FRAME_EDGE_SLACK || abs(area.bottom - bounds.bottom) > FRAME_EDGE_SLACK
+        ) return null
+        return radius
     }
 
     private fun Drawable.gradientShape(): GradientDrawable? = when (this) {
