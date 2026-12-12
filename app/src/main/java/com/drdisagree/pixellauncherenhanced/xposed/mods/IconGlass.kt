@@ -28,6 +28,7 @@ import android.view.animation.AnimationUtils
 import android.widget.ImageView
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_BACKGROUND_OPACITY
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.GLASS_PERFORMANCE_MODE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_BACKGROUND
@@ -148,6 +149,8 @@ class IconGlass(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
+        BatterySaverHelper.register(mContext) { updatePrefs(BATTERY_SAVER_ENABLED) }
+
         DragPreviewGlass.install()
 
         val allAppsState = findClass("com.android.launcher3.LauncherState", suppressError = true)
@@ -241,11 +244,8 @@ class IconGlass(context: Context) : ModPack(context) {
                 canvas.scale(visibleAreaFactor, visibleAreaFactor, pathSize / 2f, pathSize / 2f)
                 if (batterySaver.enabled && batterySaver.icons) {
                     canvas.clipPath(path)
-                    val bsColor = BatterySaverHelper.resolveFillColor(host.context, batterySaver, paint.alpha / 255f)
-                    if (Color.alpha(bsColor) > 0) {
-                        batterySaverPaint.color = bsColor
-                        canvas.drawPaint(batterySaverPaint)
-                    }
+                    batterySaverPaint.color = BatterySaverHelper.plainColor(paint.color, paint.alpha / 255f)
+                    canvas.drawPaint(batterySaverPaint)
                     canvas.drawBitmap(monoIcon, null, monoBounds, monoPaint)
                     canvas.restoreToCount(save)
                     param.result = null
@@ -478,20 +478,10 @@ class IconGlass(context: Context) : ModPack(context) {
                 glassRect.set(rect)
             }
             if (bsActive) {
-                val bsColor = BatterySaverHelper.resolveFillColor(host.context, batterySaver, inner.alpha / 255f)
-                if (Color.alpha(bsColor) > 0) {
-                    batterySaverPaint.color = bsColor
-                    if (shape != null) {
-                        drawGlass(canvas, batterySaverPaint, shape)
-                    } else if (clip != null && !clip.isEmpty) {
-                        val save = canvas.save()
-                        canvas.clipPath(clip)
-                        canvas.drawPaint(batterySaverPaint)
-                        canvas.restoreToCount(save)
-                    } else {
-                        canvas.drawRoundRect(rect, corner, corner, batterySaverPaint)
-                    }
-                }
+                val previous = inner.alpha
+                inner.alpha = BatterySaverHelper.plainAlpha(previous)
+                inner.draw(canvas)
+                inner.alpha = previous
                 return
             }
             val shapeSave = shape?.let { canvas.save().also { canvas.concat(shapeMatrix) } }

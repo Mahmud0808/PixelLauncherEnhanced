@@ -18,10 +18,6 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_I
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HOME_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_COVER
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_TAP_FIRST_APP
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_COLOR_SCHEME
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_CUSTOM_COLOR
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_FILL_STYLE
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_OPACITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DESKTOP_SEARCH_BAR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DEVELOPER_OPTIONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_DOCK
@@ -202,12 +198,6 @@ object PrefsHelper {
 
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT -> PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND)) != PanelBackground.OFF
-
-
-
-            BATTERY_SAVER_CUSTOM_COLOR -> getString(BATTERY_SAVER_COLOR_SCHEME, "system") == "custom"
-
-            BATTERY_SAVER_OPACITY -> getString(BATTERY_SAVER_FILL_STYLE, "translucent") == "translucent"
 
             SEARCH_BAR_BACKGROUND -> !getBoolean(DESKTOP_SEARCH_BAR) &&
                     !getBoolean(DISABLE_DOCK)

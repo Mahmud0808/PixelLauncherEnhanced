@@ -30,7 +30,6 @@ import com.drdisagree.pixellauncherenhanced.ui.activities.MainActivity
 import com.drdisagree.pixellauncherenhanced.ui.fragments.About
 import com.drdisagree.pixellauncherenhanced.ui.fragments.AppDrawerMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.BackupRestore
-import com.drdisagree.pixellauncherenhanced.ui.fragments.BatterySaverMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.WidgetMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.FolderMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.DockMods
@@ -57,7 +56,6 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
     private val icons = DashboardTile("icons", ScreenStyles.ICONS, R.string.dashboard_icons_desc, IconsMods::class.java)
     private val gestures = DashboardTile("gestures", ScreenStyles.GESTURES, R.string.dashboard_gestures_short, GesturesMods::class.java)
     private val recents = DashboardTile("recents", ScreenStyles.RECENTS, R.string.dashboard_recents_short, RecentsMods::class.java)
-    private val batterySaver = DashboardTile("battery_saver", ScreenStyles.BATTERY_SAVER, R.string.dashboard_battery_saver_short, BatterySaverMods::class.java)
 
     private val utilities = listOf(
         DashboardTile("backup", ScreenStyles.BACKUP, R.string.fragment_backup_desc, BackupRestore::class.java),
@@ -111,13 +109,6 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
         fourth.addView(compactTile(grid, gestures, short), weighted(0, ViewGroup.LayoutParams.MATCH_PARENT))
         fourth.addView(compactTile(grid, recents, short), weighted(gap, ViewGroup.LayoutParams.MATCH_PARENT))
         grid.addView(fourth)
-
-        grid.addView(
-            compactTile(grid, batterySaver, short, Tone.SECONDARY),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = gap
-            }
-        )
 
         grid.addView(buildUtilities(grid).apply {
             (layoutParams as LinearLayout.LayoutParams).apply {

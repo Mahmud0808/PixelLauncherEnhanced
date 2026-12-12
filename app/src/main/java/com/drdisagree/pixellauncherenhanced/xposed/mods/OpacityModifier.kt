@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_BACKGROUND_OPACITY
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DISABLE_RECENTS_LIVE_TILE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FOLDER_BACKGROUND_BLUR
@@ -122,6 +123,8 @@ class OpacityModifier(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
+        BatterySaverHelper.register(mContext) { updatePrefs(BATTERY_SAVER_ENABLED) }
+
         val allAppsStateClass = findClass("com.android.launcher3.uioverrides.states.AllAppsState")
         val overviewStateClass = findClass("com.android.launcher3.uioverrides.states.OverviewState")
         val quickSwitchStateClass =
@@ -961,15 +964,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
     }
 
     private fun View.folderIconTint(): Int? {
-        if (batterySaver.enabled && batterySaver.folders) {
-            val fill = BatterySaverHelper.resolveFillColor(context, batterySaver)
-            return fill.takeIf { Color.alpha(it) != 0 }
-        }
         val background = getFieldSilently("mBackground")
         val context = background?.getFieldSilently("mContext") as? Context ?: context
         val base = context.takeIf { folderGlass() }?.folderBackgroundColor()
             ?: background?.getFieldSilently("mBgColor") as? Int
             ?: return null
+        if (batterySaver.enabled && batterySaver.folders) return BatterySaverHelper.plainColor(base)
         val alpha = if (folderBackgroundOpacity >= 0) folderBackgroundOpacity else Color.alpha(base)
         return if (alpha == 0) null else ColorUtils.setAlphaComponent(base, alpha)
     }

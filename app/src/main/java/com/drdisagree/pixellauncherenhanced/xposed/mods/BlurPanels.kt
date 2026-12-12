@@ -50,6 +50,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_POPUP_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DOCK_BLUR_TINT_COLOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_SEARCH_BLUR_RADIUS
@@ -325,6 +326,8 @@ class BlurPanels(context: Context) : ModPack(context) {
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
+        BatterySaverHelper.register(mContext) { updatePrefs(BATTERY_SAVER_ENABLED) }
+
         findClass("com.android.launcher3.CellLayout", suppressError = true)
             .hookMethod("onDraw")
             .suppressError()
@@ -575,7 +578,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 ?.let { minOf(it, rect.height() / 2f) }
                 ?: (rect.height() / 2f)
 
-            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.searchBar, canvas, rect, corner)) {
+            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.searchBar, panelTintColor(searchBlurTint), canvas, rect, corner)) {
                 return@BlurPanelDrawable
             }
 
@@ -628,7 +631,7 @@ class BlurPanels(context: Context) : ModPack(context) {
 
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             val corner = rect.height() / 2f
-            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.searchPill, canvas, rect, corner)) {
+            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.searchPill, tint(pillBlurTint), canvas, rect, corner)) {
                 return@BlurPanelDrawable
             }
             if (WallpaperGlass.draw(
@@ -690,7 +693,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             } ?: tint(drawerSearchBlurTint)
             val blurRadius = IconGlass.drawerGlassBlur(this, drawerSearchBlurRadius.dp(this))
 
-            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.drawerSearch, canvas, rect, corner)) {
+            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.drawerSearch, tintColor, canvas, rect, corner)) {
                 return@BlurPanelDrawable
             }
 
@@ -784,7 +787,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             val blurRadius = blurDp.dp(this)
 
             val bsPopup = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
-            if (drawBatterySaverIfEnabled(bsPopup, canvas, rect, topCorner, radii, alpha)) {
+            if (drawBatterySaverIfEnabled(bsPopup, tintColor, canvas, rect, topCorner, radii, alpha)) {
                 return@BlurPanelDrawable
             }
 
@@ -851,7 +854,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             } ?: tint(smartspaceBlurTint)
             val blurRadius = smartspaceBlurRadius.dp(this)
 
-            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.smartspace, canvas, rect, corner, alphaScale = alpha)) {
+            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.smartspace, tintColor, canvas, rect, corner, alphaScale = alpha)) {
                 return@BlurPanelDrawable
             }
 
@@ -1065,7 +1068,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 )
                 val blur = dockBlurRadius.dp(hotseat)
                 val tint = hotseat.dockTint(dockBlurTint)
-                if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.dock, canvas, dockRect, corner, alphaScale = glassAlpha)) {
+                if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.dock, tint, canvas, dockRect, corner, alphaScale = glassAlpha)) {
                     return
                 }
                 if (dockUsesGlass() && WallpaperGlass.draw(
@@ -1315,7 +1318,7 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         val layer = if (mask != null) canvas.saveLayer(rect, null) else -1
 
-        val drawn = if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.widgets, canvas, rect, corner, cornerRadii)) {
+        val drawn = if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.widgets, panelTintColor(blurTint), canvas, rect, corner, cornerRadii)) {
             true
         } else if (mask != null && liquid) {
             drawMaskedLiquid(canvas, target, mask)
@@ -1462,7 +1465,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 ?: widgetCornerRadius()
             val corner = minOf(cornerRadius, minOf(rect.width(), rect.height()) / 2f)
 
-            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.widgets, canvas, rect, corner)) {
+            if (drawBatterySaverIfEnabled(batterySaver.enabled && batterySaver.widgets, tint(widgetBlurTint), canvas, rect, corner)) {
                 return@BlurPanelDrawable
             }
 
@@ -1492,6 +1495,7 @@ class BlurPanels(context: Context) : ModPack(context) {
 
     private fun View.drawBatterySaverIfEnabled(
         active: Boolean,
+        tint: Int,
         canvas: Canvas,
         rect: RectF,
         corner: Float,
@@ -1499,8 +1503,8 @@ class BlurPanels(context: Context) : ModPack(context) {
         alphaScale: Float = 1f
     ): Boolean {
         if (!active) return false
-        BatterySaverHelper.drawStaticRect(
-            canvas, rect, corner, radii, batterySaverPaint, batterySaverPath, context, batterySaver, alphaScale
+        BatterySaverHelper.drawPlainRect(
+            canvas, rect, corner, radii, batterySaverPaint, batterySaverPath, tint, alphaScale
         )
         return true
     }

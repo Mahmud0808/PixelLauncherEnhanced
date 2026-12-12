@@ -51,8 +51,4 @@ object ScreenStyles {
         R.string.fragment_about_title, R.drawable.ic_about,
         TilePalette.NEUTRAL, MaterialShapes.PIXEL_CIRCLE, MaterialShapes.COOKIE_12
     )
-    val BATTERY_SAVER = ScreenStyle(
-        R.string.fragment_battery_saver_title, R.drawable.ic_battery_saver,
-        TilePalette.PRIMARY, MaterialShapes.PILL, MaterialShapes.COOKIE_6
-    )
 }

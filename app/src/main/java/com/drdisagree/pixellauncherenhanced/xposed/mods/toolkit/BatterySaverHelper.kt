@@ -1,42 +1,36 @@
 package com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_APP_POPUP
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_COLOR_SCHEME
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_CUSTOM_COLOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_DOCK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_DRAWER_SEARCH
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ENABLED
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_FILL_STYLE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_FOLDERS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_ICONS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_OPACITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_OPTIONS_POPUP
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_SEARCH_BAR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_SEARCH_PILL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_SMARTSPACE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_WIDGETS
-import com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
-import kotlin.math.min
+import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
+import java.util.concurrent.CopyOnWriteArrayList
 
 object BatterySaverHelper {
 
     data class Config(
         val enabled: Boolean = false,
-        val colorScheme: String = SCHEME_SYSTEM,
-        val customColor: Int = DEFAULT_CUSTOM_COLOR,
-        val fillStyle: String = STYLE_TRANSLUCENT,
-        val opacity: Int = DEFAULT_OPACITY,
         val icons: Boolean = true,
         val folders: Boolean = true,
         val dock: Boolean = true,
@@ -49,12 +43,13 @@ object BatterySaverHelper {
         val optionsPopup: Boolean = true,
     )
 
+    @Volatile
+    private var powerSave = false
+    private var registered = false
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
     fun readConfig(prefs: SharedPreferences): Config = Config(
-        enabled = prefs.getBoolean(BATTERY_SAVER_ENABLED, false),
-        colorScheme = prefs.getString(BATTERY_SAVER_COLOR_SCHEME, SCHEME_SYSTEM) ?: SCHEME_SYSTEM,
-        customColor = prefs.getInt(BATTERY_SAVER_CUSTOM_COLOR, DEFAULT_CUSTOM_COLOR),
-        fillStyle = prefs.getString(BATTERY_SAVER_FILL_STYLE, STYLE_TRANSLUCENT) ?: STYLE_TRANSLUCENT,
-        opacity = SliderPreference.getSingleIntValue(prefs, BATTERY_SAVER_OPACITY, DEFAULT_OPACITY),
+        enabled = powerSave && prefs.getBoolean(BATTERY_SAVER_ENABLED, false),
         icons = prefs.getBoolean(BATTERY_SAVER_ICONS, true),
         folders = prefs.getBoolean(BATTERY_SAVER_FOLDERS, true),
         dock = prefs.getBoolean(BATTERY_SAVER_DOCK, true),
@@ -67,41 +62,57 @@ object BatterySaverHelper {
         optionsPopup = prefs.getBoolean(BATTERY_SAVER_OPTIONS_POPUP, true),
     )
 
-    fun isBatterySaverKey(key: String?): Boolean = key != null && key.startsWith("xposed_batterysaver")
+    fun isBatterySaverKey(key: String?): Boolean = key != null && key.startsWith(BATTERY_SAVER_ENABLED)
 
-    fun resolveFillColor(context: Context, config: Config, alphaScale: Float = 1f): Int {
-        val baseAlpha = when (config.fillStyle) {
-            STYLE_SOLID -> 255
-            STYLE_TRANSPARENT -> 0
-            else -> config.opacity.coerceIn(0, 100) * 255 / 100
+    fun register(context: Context, onChange: () -> Unit) {
+        listeners.add(onChange)
+        if (!registered) {
+            registered = true
+            val power = context.getSystemService(PowerManager::class.java)
+            powerSave = power?.isPowerSaveMode == true
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val now = power?.isPowerSaveMode == true
+                    if (now == powerSave) return
+                    powerSave = now
+                    listeners.forEach { it() }
+                }
+            }
+            val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(receiver, filter)
+                }
+                ModuleRuntime.onDispose {
+                    runCatching { context.unregisterReceiver(receiver) }
+                    listeners.clear()
+                    registered = false
+                }
+            }
         }
-        val finalAlpha = (baseAlpha * alphaScale.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
-        if (finalAlpha == 0) return Color.TRANSPARENT
-
-        val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-
-        val baseRgb = when (config.colorScheme) {
-            SCHEME_DARK -> DEFAULT_DARK_COLOR
-            SCHEME_LIGHT -> DEFAULT_LIGHT_COLOR
-            SCHEME_CUSTOM -> config.customColor
-            else -> systemSurfaceColor(context, isNight)
-        }
-        return ColorUtils.setAlphaComponent(baseRgb, finalAlpha)
+        if (powerSave) onChange()
     }
 
-    fun drawStaticRect(
+    fun plainColor(tint: Int, alphaScale: Float = 1f): Int {
+        val alpha = (PLAIN_ALPHA * alphaScale.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+        return ColorUtils.setAlphaComponent(tint, alpha)
+    }
+
+    fun plainAlpha(alpha: Int): Int = alpha.coerceIn(0, 255) * PLAIN_ALPHA / 255
+
+    fun drawPlainRect(
         canvas: Canvas,
         rect: RectF,
         cornerRadius: Float,
         radii: FloatArray?,
         paint: Paint,
         path: Path,
-        context: Context,
-        config: Config,
+        tint: Int,
         alphaScale: Float = 1f
     ) {
-        val color = resolveFillColor(context, config, alphaScale)
+        val color = plainColor(tint, alphaScale)
         if (Color.alpha(color) == 0) return
         paint.color = color
         if (radii != null && radii.size == 8) {
@@ -113,44 +124,5 @@ object BatterySaverHelper {
         }
     }
 
-    fun drawStaticCircle(
-        canvas: Canvas,
-        bounds: Rect,
-        paint: Paint,
-        context: Context,
-        config: Config,
-        alphaScale: Float = 1f
-    ) {
-        val color = resolveFillColor(context, config, alphaScale)
-        if (Color.alpha(color) == 0) return
-        paint.color = color
-        val radius = min(bounds.width(), bounds.height()) / 2f
-        canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, paint)
-    }
-
-    private fun systemSurfaceColor(context: Context, isNight: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val resId = if (isNight) android.R.color.system_surface_container_dark
-            else android.R.color.system_surface_container_light
-            runCatching { return context.getColor(resId) }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val resId = if (isNight) android.R.color.system_neutral1_900
-            else android.R.color.system_neutral1_50
-            runCatching { return context.getColor(resId) }
-        }
-        return if (isNight) DEFAULT_DARK_COLOR else DEFAULT_LIGHT_COLOR
-    }
-
-    const val SCHEME_SYSTEM = "system"
-    const val SCHEME_DARK = "dark"
-    const val SCHEME_LIGHT = "light"
-    const val SCHEME_CUSTOM = "custom"
-    const val STYLE_SOLID = "solid"
-    const val STYLE_TRANSLUCENT = "translucent"
-    const val STYLE_TRANSPARENT = "transparent"
-    const val DEFAULT_OPACITY = 75
-    private const val DEFAULT_DARK_COLOR = 0xFF1C1C1E.toInt()
-    private const val DEFAULT_LIGHT_COLOR = 0xFFF5F5F7.toInt()
-    private const val DEFAULT_CUSTOM_COLOR = 0xFF1E1E1E.toInt()
+    private const val PLAIN_ALPHA = 230
 }

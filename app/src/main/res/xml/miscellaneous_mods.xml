@@ -22,6 +22,14 @@
             android:title="@string/glass_performance_mode_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.TwoTargetSwitchPreference
+            android:defaultValue="false"
+            android:key="xposed_batterysaver"
+            android:summary="@string/battery_saver_desc"
+            android:title="@string/fragment_battery_saver_title"
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.BatterySaverMods"
+            app:iconSpaceReserved="false" />
+
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
             android:defaultValue="false"
             android:key="xposed_disableapplaunchblur"
