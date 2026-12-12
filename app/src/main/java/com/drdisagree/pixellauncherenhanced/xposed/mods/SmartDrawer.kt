@@ -392,14 +392,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     ?: (adapter.getFieldSilently("mAppsPerRow") as? Int)
                     ?: return@runBefore
                 val apps = adapter.getFieldSilently("mApps") ?: return@runBefore
+                if (apps.isSearching()) return@runBefore
                 val items = apps.getFieldSilently("mAdapterItems") as? List<*> ?: return@runBefore
                 val item = items.getOrNull(position) ?: return@runBefore
+                if (item.getExtraFieldSilently(SMART_CATEGORY) == null) return@runBefore
                 val viewType = item.getFieldSilently("viewType") as? Int ?: return@runBefore
 
-                when {
-                    viewType and SMART_HEADER_VIEW_TYPE != 0 -> param.result = totalSpans
-                    viewType and SMART_ROW_VIEW_TYPE != 0 -> param.result = totalSpans
-                    viewType and SMART_CARD_VIEW_TYPE != 0 -> param.result = (totalSpans / 2).coerceAtLeast(1)
+                when (viewType) {
+                    SMART_HEADER_VIEW_TYPE -> param.result = totalSpans
+                    SMART_ROW_VIEW_TYPE -> param.result = totalSpans
+                    SMART_CARD_VIEW_TYPE -> param.result = (totalSpans / 2).coerceAtLeast(1)
                 }
             }
 
@@ -1026,8 +1028,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         @Suppress("UNCHECKED_CAST")
         val items = appsList.getFieldSilently("mAdapterItems") as? MutableList<Any?> ?: return
         items.removeAll { item ->
-            val vt = item?.getFieldSilently("viewType") as? Int ?: 0
-            vt and SMART_VIEW_TYPE_MASK != 0
+            item?.getExtraFieldSilently(SMART_CATEGORY) != null
         }
     }
 
