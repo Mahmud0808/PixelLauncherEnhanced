@@ -74,6 +74,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_RA
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_CLEAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
+import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
@@ -130,6 +131,8 @@ class BlurPanels(context: Context) : ModPack(context) {
     private val popupFrostRect = RectF()
     private val popupFrostPath = Path()
     private val popupFrostPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val popupJoinMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val popupJoinArrowPath = Path()
     private var widgetBlurRadius = 0
     private var widgetBlurTint = 0
     private var widgetClearBackground = false
@@ -546,6 +549,16 @@ class BlurPanels(context: Context) : ModPack(context) {
             }
 
         findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
+            .hookMethod("updateArrowColor")
+            .suppressError()
+            .runAfter { param ->
+                val popup = param.thisObject as? ViewGroup ?: return@runAfter
+                val isOptions = optionsPopupClass?.isInstance(popup) == true
+                if (!isOptions && popupContainerClass?.isInstance(popup) != true) return@runAfter
+                (popup.getFieldSilently("mArrow") as? View)?.installPopupArrowPanel(popup, isOptions)
+            }
+
+        findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
             .hookMethod("animateOpen")
             .suppressError()
             .runBefore { param ->
@@ -804,12 +817,146 @@ class BlurPanels(context: Context) : ModPack(context) {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
             } ?: tint(tintPercent)
 
-            if (!isOptions && drawPopupFrost(popup, canvas, topCorner, radii, tintColor, alpha)) {
+            val join = updatePopupJoin(popup, topCorner, bottomCorner, radii, tintColor)
+            if (!isOptions && drawPopupFrost(popup, canvas, topCorner, radii, tintColor, alpha, join?.path)) {
+                return@BlurPanelDrawable
+            }
+            if (join != null && drawJoinedPopupGlass(popup, canvas, isOptions, join, join.panelPath, topCorner, tintColor, alpha)) {
                 return@BlurPanelDrawable
             }
             drawPopupGlass(popup, canvas, isOptions, topCorner, bottomCorner, radii, tintColor, alpha)
         }
         background = glass
+    }
+
+    private fun View.updatePopupJoin(
+        popup: View,
+        topCorner: Float,
+        bottomCorner: Float,
+        radii: FloatArray?,
+        tintColor: Int
+    ): PopupJoin? {
+        val current = popup.getExtraFieldSilently(POPUP_JOIN) as? PopupJoin
+        val arrow = popup.getFieldSilently("mArrow") as? View
+        if (arrow == null || arrow.visibility != View.VISIBLE || arrow.width <= 0 || arrow.height <= 0 || parent !== popup) {
+            if (current?.panel?.get() === this) popup.removeExtraField(POPUP_JOIN)
+            return null
+        }
+
+        val panelX = popup.left + popup.translationX + left + translationX
+        val panelY = popup.top + popup.translationY + top + translationY
+        val ax = arrow.left + arrow.translationX - panelX
+        val ay = arrow.top + arrow.translationY - panelY
+        val aw = arrow.width.toFloat()
+        val ah = arrow.height.toFloat()
+        val slack = 4.dp(this)
+        val down = ay >= height - ah && ay <= height + slack
+        val up = !down && ay + ah >= -slack && ay + ah <= ah
+        if (ax < -slack || ax + aw > width + slack || (!down && !up)) {
+            if (current?.panel?.get() === this) popup.removeExtraField(POPUP_JOIN)
+            return null
+        }
+
+        val join = current ?: PopupJoin().also { popup.setExtraField(POPUP_JOIN, it) }
+        join.panel = WeakReference(this)
+        join.arrowX = ax
+        join.arrowY = ay
+        join.tint = tintColor
+
+        val inset = 1.dp(this)
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        join.panelPath.reset()
+        if (radii != null) {
+            join.panelPath.addRoundRect(rect, radii, Path.Direction.CW)
+        } else {
+            join.panelPath.addRoundRect(rect, GlassShader.cornerRadii(topCorner, bottomCorner, join.radii), Path.Direction.CW)
+        }
+        join.arrowPath.reset()
+        if (down) {
+            join.arrowPath.moveTo(ax, height - inset)
+            join.arrowPath.lineTo(ax + aw, height - inset)
+            join.arrowPath.lineTo(ax + aw, ay)
+            join.arrowPath.lineTo(ax + aw / 2f, ay + ah)
+            join.arrowPath.lineTo(ax, ay)
+        } else {
+            join.arrowPath.moveTo(ax, inset)
+            join.arrowPath.lineTo(ax, ay + ah)
+            join.arrowPath.lineTo(ax + aw / 2f, ay)
+            join.arrowPath.lineTo(ax + aw, ay + ah)
+            join.arrowPath.lineTo(ax + aw, inset)
+        }
+        join.arrowPath.close()
+        join.path.set(join.panelPath)
+        join.path.op(join.arrowPath, Path.Op.UNION)
+        join.path.computeBounds(join.bounds, true)
+        join.key = listOf(POPUP_JOIN, width, height, ax, ay, aw, ah, down, radii?.toList() ?: listOf(topCorner, bottomCorner))
+        return join
+    }
+
+    private fun View.drawJoinedPopupGlass(
+        popup: View,
+        canvas: Canvas,
+        isOptions: Boolean,
+        join: PopupJoin,
+        own: Path,
+        corner: Float,
+        tintColor: Int,
+        alpha: Float
+    ): Boolean {
+        val plain = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
+        if (plain) return false
+
+        val liquid = if (isOptions) optionsPopupLiquid else appPopupLiquid
+        val style = if (isOptions) optionsPopupStyle else appPopupStyle
+        val ownBlur = (if (isOptions) optionsPopupBlurRadius else appPopupBlurRadius).dp(this)
+        val inDrawer = (popup.getFieldSilently("originalView") as? View)?.let { IconGlass.isDrawerView(it) } == true
+        val blurRadius = if (inDrawer) IconGlass.drawerBlur(this, ownBlur) else ownBlur
+        val density = resources.displayMetrics.density
+
+        val paint = WallpaperGlass.canvasPaint(
+            host = this,
+            canvas = canvas,
+            localRect = join.bounds,
+            corner = corner,
+            blurRadius = blurRadius,
+            alpha = alpha,
+            liquid = liquid,
+            maskKey = join.key,
+            maskDrawer = { it.drawPath(join.path, popupJoinMaskPaint) },
+            home = inDrawer,
+            dimColor = if (inDrawer) IconGlass.drawerBackdropTint(this) ?: 0 else 0,
+            style = style
+        ) ?: return false
+
+        if (liquid && own === join.panelPath) {
+            WallpaperGlass.drawLiquidShadow(canvas, join.path, density, alpha, strength = style.shadow, shapeKey = join.key)
+        }
+        canvas.drawPath(own, paint)
+        if (Color.alpha(tintColor) != 0) {
+            popupFrostPaint.color = tintColor
+            popupFrostPaint.alpha = (Color.alpha(tintColor) * alpha).toInt()
+            canvas.drawPath(own, popupFrostPaint)
+        }
+        if (!liquid) {
+            val save = canvas.save()
+            canvas.clipPath(own)
+            GlassShader.drawOutline(canvas, join.path, style, alpha, density)
+            canvas.restoreToCount(save)
+        }
+        return true
+    }
+
+    private class PopupJoin {
+        var panel: WeakReference<View>? = null
+        val path = Path()
+        val panelPath = Path()
+        val arrowPath = Path()
+        val bounds = RectF()
+        val radii = FloatArray(8)
+        var arrowX = 0f
+        var arrowY = 0f
+        var tint = 0
+        var key: Any = Unit
     }
 
     private fun View.installPopupArrowPanel(popup: View, isOptions: Boolean) {
@@ -826,14 +973,30 @@ class BlurPanels(context: Context) : ModPack(context) {
             if (!popupGlass(isOptions) || width <= 0 || height <= 0) return@BlurPanelDrawable
 
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            val join = (popup.getExtraFieldSilently(POPUP_JOIN) as? PopupJoin)?.takeIf { it.panel?.get()?.isAttachedToWindow == true }
             val tintPercent = popupTint(isOptions)
-            val tintColor = (popup.getFieldSilently("mArrowColor") as? Int)?.let {
+            val tintColor = join?.tint ?: (popup.getFieldSilently("mArrowColor") as? Int)?.let {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
             } ?: tint(tintPercent)
 
             val layer = canvas.saveLayer(rect, null)
-            if (isOptions || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f)) {
-                drawPopupGlass(popup, canvas, isOptions, 0f, 0f, null, tintColor, 1f, arrow = true)
+            val joinPath = join?.let {
+                popupJoinArrowPath.set(it.path)
+                popupJoinArrowPath.offset(-it.arrowX, -it.arrowY)
+                popupJoinArrowPath
+            }
+            if (isOptions || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f, joinPath)) {
+                val joined = join != null && run {
+                    val save = canvas.save()
+                    canvas.translate(-join.arrowX, -join.arrowY)
+                    popupFrostRect.set(join.arrowX, join.arrowY, join.arrowX + width, join.arrowY + height)
+                    popupFrostPath.reset()
+                    popupFrostPath.addRect(popupFrostRect, Path.Direction.CW)
+                    val drawn = drawJoinedPopupGlass(popup, canvas, isOptions, join, popupFrostPath, 0f, tintColor, 1f)
+                    canvas.restoreToCount(save)
+                    drawn
+                }
+                if (!joined) drawPopupGlass(popup, canvas, isOptions, 0f, 0f, null, tintColor, 1f, arrow = true)
             }
             val mask = canvas.saveLayer(rect, maskPaint)
             original.draw(canvas)
@@ -849,7 +1012,8 @@ class BlurPanels(context: Context) : ModPack(context) {
         corner: Float,
         radii: FloatArray?,
         tintColor: Int,
-        alpha: Float
+        alpha: Float,
+        joinPath: Path? = null
     ): Boolean {
         if (batterySaver.enabled && batterySaver.appPopup) return false
         val frost = popupFrostPart(popup) ?: return false
@@ -870,7 +1034,11 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         popupFrostBounds.set(dx.toInt(), dy.toInt(), (dx + width).toInt(), (dy + height).toInt())
         popupFrostRect.set(popupFrostBounds)
-        val clip = radii?.let {
+        val clip = joinPath?.let {
+            popupFrostPath.set(it)
+            popupFrostPath.offset(dx, dy)
+            popupFrostPath
+        } ?: radii?.let {
             popupFrostPath.reset()
             popupFrostPath.addRoundRect(popupFrostRect, it, Path.Direction.CW)
             popupFrostPath
@@ -2283,6 +2451,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         private const val INNER_PILL_ALPHA = 128
         private const val PANEL_COLOR = "plePanelColor"
         private const val POPUP_FROST = "plePopupFrost"
+        private const val POPUP_JOIN = "plePopupJoin"
         private const val ORIGINAL_BACKGROUND_ALPHA = "pleOriginalBackgroundAlpha"
         private const val ORIGINAL_IMAGE_ALPHA = "pleOriginalImageAlpha"
         private const val SHAPE_MASK = "pleShapeMask"
