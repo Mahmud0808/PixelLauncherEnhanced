@@ -7,6 +7,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.MenuProvider
 import androidx.core.view.ViewCompat
@@ -70,7 +71,7 @@ class SmartDrawerGroups : Fragment() {
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 return when (menuItem.itemId) {
                     MENU_RESET -> {
-                        reseedGroups(force = true)
+                        SmartDrawerSettings.confirmReset(requireContext()) { reseedGroups(force = true) }
                         true
                     }
 
@@ -87,7 +88,8 @@ class SmartDrawerGroups : Fragment() {
         adapter = DrawerFolderAdapter(
             onStartDrag = { touchHelper.startDrag(it) },
             onClick = ::openEditor,
-            onDelete = ::confirmDelete
+            onDelete = ::confirmDelete,
+            minApps = 1
         )
 
         touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
@@ -165,10 +167,10 @@ class SmartDrawerGroups : Fragment() {
     }
 
     private fun reseedGroups(force: Boolean) {
-        val ctx = context ?: return
-        lifecycleScope.launch {
-            val groups = withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(ctx, force) }
-            if (isAdded) showGroups(groups)
+        val appContext = context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val groups = withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(appContext, force) }
+            showGroups(groups)
         }
     }
 
@@ -187,9 +189,9 @@ class SmartDrawerGroups : Fragment() {
         ExpressiveDialog.show(
             context = requireContext(),
             icon = R.drawable.ic_delete,
-            title = getString(R.string.drawer_folders_delete_title),
-            message = getString(R.string.drawer_folders_delete_desc, group.title),
-            positive = ExpressiveDialog.Action(getString(R.string.smart_drawer_delete_group)) {
+            title = getString(R.string.smart_drawer_delete_title),
+            message = getString(R.string.smart_drawer_delete_desc, group.title),
+            positive = ExpressiveDialog.Action(getString(R.string.drawer_folders_delete)) {
                 SmartDrawerStore.delete(group.id)
                 showGroups(SmartDrawerStore.load())
             },
@@ -199,8 +201,11 @@ class SmartDrawerGroups : Fragment() {
     }
 
     private fun openEditor(group: DrawerFolder) {
-        val fragment = SmartDrawerGroupEditor().apply {
-            arguments = Bundle().apply { putInt(SmartDrawerGroupEditor.ARG_GROUP_ID, group.id) }
+        val fragment = DrawerFolderEditor().apply {
+            arguments = Bundle().apply {
+                putInt(DrawerFolderEditor.ARG_FOLDER_ID, group.id)
+                putBoolean(DrawerFolderEditor.ARG_SMART_DRAWER, true)
+            }
         }
         MainActivity.replaceFragment(parentFragmentManager, fragment)
     }
@@ -218,6 +223,8 @@ class SmartDrawerGroups : Fragment() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.view_drawer_folders_empty, parent, false)
+            view.findViewById<TextView>(R.id.empty_title).setText(R.string.smart_drawer_groups_empty)
+            view.findViewById<TextView>(R.id.empty_desc).setText(R.string.smart_drawer_groups_empty_desc)
             return object : RecyclerView.ViewHolder(view) {}
         }
 

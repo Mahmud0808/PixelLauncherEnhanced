@@ -71,8 +71,8 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.RECENTS_MEMINF
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.RECENTS_MEMINFO_CHIP
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.RECENTS_MEMINFO_ZRAM
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_HIDDEN_APPS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_FOLDERS_ENABLED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.THEMED_ICON_CUSTOM_BG_COLOR_DARK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.THEMED_ICON_CUSTOM_BG_COLOR_LIGHT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.THEMED_ICON_CUSTOM_COLOR
@@ -224,8 +224,6 @@ object PrefsHelper {
 
             FIXED_GESTURE_PILL -> !getBoolean(HIDE_GESTURE_PILL)
 
-            SMART_DRAWER_PINNED_APPS -> getBoolean(SMART_DRAWER_PINNED_ENABLED)
-
             HIDE_DRAWER_HANDLE -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
             DRAWER_SEARCH_BACKGROUND -> getBoolean(DRAWER_SEARCH_BAR, true) &&
@@ -296,6 +294,10 @@ object PrefsHelper {
 
     fun isEnabled(key: String): Boolean {
         return when (key) {
+            DRAWER_FOLDERS_ENABLED -> !getBoolean(SMART_DRAWER_ENABLED)
+
+            SMART_DRAWER_ENABLED -> !getBoolean(DRAWER_FOLDERS_ENABLED)
+
             else -> true
         }
     }

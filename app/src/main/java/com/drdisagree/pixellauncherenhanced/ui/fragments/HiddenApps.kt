@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.R
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ACTION_APP_LIST_UPDATED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_BLOCK_LIST
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.NOTIFICATION_DOT_BLOCK_LIST
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.AppInfoModel
 import com.drdisagree.pixellauncherenhanced.databinding.FragmentHiddenAppsBinding
@@ -78,10 +79,10 @@ class HiddenApps : Fragment() {
 
         setupToolbar(
             requireContext() as AppCompatActivity,
-            if (prefKey == NOTIFICATION_DOT_BLOCK_LIST) {
-                R.string.fragment_notification_dot_apps_title
-            } else {
-                R.string.fragment_hidden_apps_title
+            when (prefKey) {
+                NOTIFICATION_DOT_BLOCK_LIST -> R.string.fragment_notification_dot_apps_title
+                SMART_DRAWER_PINNED_APPS -> R.string.smart_drawer_pinned_title
+                else -> R.string.fragment_hidden_apps_title
             },
             true,
             binding.header.toolbar,

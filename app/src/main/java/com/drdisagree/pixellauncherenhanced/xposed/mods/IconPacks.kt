@@ -39,8 +39,6 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HOME_THEMED_ICONS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_OVERRIDES
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_OVERRIDES_HOME
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.ICON_THEMED_OVERRIDES
@@ -94,7 +92,6 @@ class IconPacks(context: Context) : ModPack(context) {
     private var pendingApply = 0L
     private var refreshOnTheme = false
     private var themedMode = false
-    private var smartDrawerFollowHome = false
     private var signature = ""
     private val customIcons = ConcurrentHashMap<String, Bitmap>()
     private val storedIcons = ConcurrentHashMap<String, Pair<String, Bitmap>>()
@@ -143,8 +140,6 @@ class IconPacks(context: Context) : ModPack(context) {
             pendingApply = getLong(ICON_PACK_APPLY, 0L).takeIf { it != getLong(ICON_PACK_APPLIED, 0L) } ?: 0L
             refreshOnTheme = getBoolean(ICON_REFRESH_ON_THEME, false)
             themedMode = getBoolean(HOME_THEMED_ICONS, false)
-            smartDrawerFollowHome = getBoolean(SMART_DRAWER_ENABLED, false) &&
-                getBoolean(SMART_DRAWER_FOLLOW_HOME_ICONS, false)
             val labels = IconPackManager.parseOverrides(getString(LABEL_OVERRIDES, null))
 
             customIcons.clear()
@@ -156,7 +151,7 @@ class IconPacks(context: Context) : ModPack(context) {
                 signature = ""
                 packageStamps = emptyMap()
                 itemStamps = computeItemStamps()
-                if (changedKey == ICON_PACKS_ENABLED || changedKey == SMART_DRAWER_FOLLOW_HOME_ICONS) applyIcons()
+                if (changedKey == ICON_PACKS_ENABLED) applyIcons()
                 else if (changedKey == LABEL_OVERRIDES) refreshEdited(previousStamps, itemStamps)
                 return
             }
@@ -827,7 +822,7 @@ class IconPacks(context: Context) : ModPack(context) {
         if (info.getFieldSilently("itemType") != ITEM_TYPE_APPLICATION) return null
 
         val container = info.getFieldSilently("container") as? Int ?: return null
-        if (container < 0 && container !in HOME_CONTAINERS && !smartDrawerFollowHome) return null
+        if (container < 0 && container !in HOME_CONTAINERS) return null
 
         val component = info.callMethodSilently("getTargetComponent") as? ComponentName ?: return null
         val key = component.flattenToString()

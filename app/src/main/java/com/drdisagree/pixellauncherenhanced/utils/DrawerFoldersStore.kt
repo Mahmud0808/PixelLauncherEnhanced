@@ -4,9 +4,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_FOLDERS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 
-object DrawerFoldersStore {
+object DrawerFoldersStore : FolderStore {
 
-    fun load(): List<DrawerFolder> = DrawerFolder.parse(RPrefs.getString(DRAWER_FOLDERS, null))
+    override fun load(): List<DrawerFolder> = DrawerFolder.parse(RPrefs.getString(DRAWER_FOLDERS, null))
 
     fun load(tabId: String?): List<DrawerFolder> = load().filter { it.belongsTo(tabId) }
 
@@ -26,11 +26,11 @@ object DrawerFoldersStore {
         return folder
     }
 
-    fun update(id: Int, transform: (DrawerFolder) -> DrawerFolder) {
+    override fun update(id: Int, transform: (DrawerFolder) -> DrawerFolder) {
         save(load().map { if (it.id == id) transform(it) else it })
     }
 
-    fun delete(id: Int) {
+    override fun delete(id: Int) {
         save(load().filterNot { it.id == id })
     }
 
@@ -38,7 +38,7 @@ object DrawerFoldersStore {
         save(load().filterNot { it.tabId == tabId })
     }
 
-    fun toggleApp(id: Int, packageName: String, selected: Boolean) {
+    override fun toggleApp(id: Int, packageName: String, selected: Boolean) {
         val folders = load()
         val tabId = folders.firstOrNull { it.id == id }?.tabId
         save(folders.map { folder ->

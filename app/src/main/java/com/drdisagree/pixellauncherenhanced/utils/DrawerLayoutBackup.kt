@@ -20,11 +20,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_APPS_FROM
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_HIDDEN_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_FOLLOW_HOME_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_PINNED_ENABLED
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerTab
@@ -138,8 +136,6 @@ object DrawerLayoutBackup {
         SMART_DRAWER_GROUPS,
         SMART_DRAWER_EXCLUDED_APPS,
         SMART_DRAWER_PINNED_ENABLED,
-        SMART_DRAWER_PINNED_APPS,
-        SMART_DRAWER_THEMED_ICONS,
-        SMART_DRAWER_FOLLOW_HOME_ICONS
+        SMART_DRAWER_PINNED_APPS
     )
 }

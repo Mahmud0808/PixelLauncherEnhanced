@@ -24,6 +24,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:gravity="center"
+        android:id="@+id/empty_title"
         android:text="@string/drawer_folders_list_empty"
         android:textColor="?attr/colorOnSurface" />
 
@@ -33,6 +34,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
+        android:id="@+id/empty_desc"
         android:text="@string/drawer_folders_desc"
         android:textColor="?attr/colorOnSurfaceVariant" />
 

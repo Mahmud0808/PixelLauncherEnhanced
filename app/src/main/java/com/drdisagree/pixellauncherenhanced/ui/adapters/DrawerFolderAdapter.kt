@@ -20,7 +20,8 @@ import java.util.Collections
 class DrawerFolderAdapter(
     private val onStartDrag: (RecyclerView.ViewHolder) -> Unit,
     private val onClick: (DrawerFolder) -> Unit,
-    private val onDelete: (DrawerFolder) -> Unit
+    private val onDelete: (DrawerFolder) -> Unit,
+    private val minApps: Int = MIN_APPS
 ) : RecyclerView.Adapter<DrawerFolderAdapter.FolderHolder>() {
 
     private val items = mutableListOf<DrawerFolder>()
@@ -61,7 +62,7 @@ class DrawerFolderAdapter(
         holder.title.text = folder.title
         val count = when {
             folder.apps.isEmpty() -> context.getString(R.string.drawer_folders_empty)
-            folder.apps.size < MIN_APPS -> context.getString(R.string.drawer_folders_too_few)
+            folder.apps.size < minApps -> context.getString(R.string.drawer_folders_too_few)
             else -> context.getString(R.string.drawer_tabs_custom_count, folder.apps.size)
         }
         holder.summary.text = count

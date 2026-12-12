@@ -2,29 +2,11 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <com.drdisagree.pixellauncherenhanced.ui.preferences.PageHeaderPreference
-        android:key="page_header_smart_drawer"
-        app:iconSpaceReserved="false" />
-
     <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
         android:key="smart_drawer_appearance_category"
         android:icon="@drawable/ic_section_appearance"
         android:title="@string/section_appearance_title"
         app:iconSpaceReserved="false">
-
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
-            android:defaultValue="false"
-            android:key="xposed_smartdrawerthemedicons"
-            android:summary="@string/smart_drawer_themed_icons_desc"
-            android:title="@string/smart_drawer_themed_icons_title"
-            app:iconSpaceReserved="false" />
-
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
-            android:defaultValue="false"
-            android:key="xposed_smartdrawerfollowhome"
-            android:summary="@string/smart_drawer_follow_home_desc"
-            android:title="@string/smart_drawer_follow_home_title"
-            app:iconSpaceReserved="false" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
             android:defaultValue="true"
@@ -65,17 +47,19 @@
         android:title="@string/smart_drawer_pinned_title"
         app:iconSpaceReserved="false">
 
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.TwoTargetSwitchPreference
             android:defaultValue="false"
             android:key="xposed_smartdrawerpinned"
             android:summary="@string/smart_drawer_pinned_desc"
             android:title="@string/smart_drawer_pinned_title"
-            app:iconSpaceReserved="false" />
+            app:fragment="com.drdisagree.pixellauncherenhanced.ui.fragments.HiddenApps"
+            app:iconSpaceReserved="false">
 
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
-            android:key="xposed_smartdrawerpinnedapps"
-            android:title="@string/smart_drawer_pinned_select_title"
-            app:iconSpaceReserved="false" />
+            <extra
+                android:name="pref_key"
+                android:value="xposed_smartdrawerpinnedapps" />
+
+        </com.drdisagree.pixellauncherenhanced.ui.preferences.TwoTargetSwitchPreference>
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
@@ -96,27 +80,8 @@
             android:key="smart_drawer_reset_groups"
             android:summary="@string/smart_drawer_reset_groups_desc"
             android:title="@string/smart_drawer_reset_groups_title"
-            app:iconSpaceReserved="false" />
-
-    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
-
-    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
-        android:key="smart_drawer_backup_category"
-        android:icon="@drawable/ic_backup_restore"
-        android:title="@string/smart_drawer_backup_category"
-        app:iconSpaceReserved="false">
-
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
-            android:key="smart_drawer_backup"
-            android:summary="@string/smart_drawer_backup_desc"
-            android:title="@string/smart_drawer_backup_title"
-            app:iconSpaceReserved="false" />
-
-        <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu
-            android:key="smart_drawer_restore"
-            android:summary="@string/smart_drawer_restore_desc"
-            android:title="@string/smart_drawer_restore_title"
-            app:iconSpaceReserved="false" />
+            app:iconSpaceReserved="false"
+            app:showArrow="false" />
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
