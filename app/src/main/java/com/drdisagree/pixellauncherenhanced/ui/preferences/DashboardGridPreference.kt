@@ -112,9 +112,12 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
         fourth.addView(compactTile(grid, recents, short), weighted(gap, ViewGroup.LayoutParams.MATCH_PARENT))
         grid.addView(fourth)
 
-        grid.addView(compactTile(grid, batterySaver, short, Tone.SECONDARY).apply {
-            (layoutParams as LinearLayout.LayoutParams).topMargin = gap
-        })
+        grid.addView(
+            compactTile(grid, batterySaver, short, Tone.SECONDARY),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = gap
+            }
+        )
 
         grid.addView(buildUtilities(grid).apply {
             (layoutParams as LinearLayout.LayoutParams).apply {
