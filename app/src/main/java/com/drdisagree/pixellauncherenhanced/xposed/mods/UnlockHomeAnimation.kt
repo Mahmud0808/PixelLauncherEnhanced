@@ -4,7 +4,11 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -15,6 +19,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_AN
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_SPEED
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
+import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BlurPanel
@@ -39,6 +44,14 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     @Volatile
     private var handlingUnlock = false
+
+    @Volatile
+    private var armed = true
+    private val pendingLock = Any()
+    private var pendingPrepare = false
+    private var pendingPlay: PendingPlay? = null
+    private val applyPending = Runnable { runPending() }
+    private val playFallback = Runnable { if (prepared) animateTargets(0L) }
     private var targets: List<AnimTarget> = emptyList()
     private val unclipped = mutableMapOf<ViewGroup, Pair<Boolean, Boolean>>()
     private var animator: ValueAnimator? = null
@@ -59,6 +72,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
         floatingViewClass = findClass("com.android.launcher3.AbstractFloatingView", suppressError = true)
+        registerScreenOff(mContext)
 
         findClass("com.android.quickstep.SystemUiProxy", suppressError = true)
             .hookMethod("setLauncherUnlockAnimationController")
@@ -106,7 +120,13 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 if (!enabled || param.args.getOrNull(0) == true) return@runBefore
                 param.result = null
                 handlingUnlock = true
-                mainHandler.postAtFrontOfQueue { prepareTargets() }
+                if (!armed) return@runBefore
+                armed = false
+                synchronized(pendingLock) {
+                    pendingPrepare = true
+                    pendingPlay = null
+                }
+                mainHandler.postAtFrontOfQueue(applyPending)
             }
 
         controllerClass
@@ -116,12 +136,13 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 if (!handlingUnlock) return@runBefore
                 param.result = null
                 handlingUnlock = false
-                val unlocked = param.args.getOrNull(0) != false
-                val duration = param.args.getOrNull(1) as? Long ?: DEFAULT_DURATION_MS
-                val startDelay = param.args.getOrNull(2) as? Long ?: 0L
-                mainHandler.postAtFrontOfQueue {
-                    if (unlocked) animateTargets(startDelay, duration) else restoreTargets()
-                }
+                val play = PendingPlay(
+                    unlocked = param.args.getOrNull(0) != false,
+                    startDelay = param.args.getOrNull(2) as? Long ?: 0L,
+                    duration = param.args.getOrNull(1) as? Long ?: DEFAULT_DURATION_MS
+                )
+                synchronized(pendingLock) { pendingPlay = play }
+                mainHandler.postAtFrontOfQueue(applyPending)
             }
 
         controllerClass
@@ -132,10 +153,57 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 param.result = null
                 if ((param.args.getOrNull(0) as? Float ?: 0f) >= 1f) {
                     handlingUnlock = false
-                    mainHandler.postAtFrontOfQueue { animateTargets(0L) }
+                    synchronized(pendingLock) { pendingPlay = PendingPlay(true, 0L, DEFAULT_DURATION_MS) }
+                    mainHandler.postAtFrontOfQueue(applyPending)
                 }
             }
     }
+
+    private fun runPending() {
+        val prepare: Boolean
+        val play: PendingPlay?
+        synchronized(pendingLock) {
+            prepare = pendingPrepare
+            play = pendingPlay
+            pendingPrepare = false
+            pendingPlay = null
+        }
+        if (prepare) {
+            prepareTargets()
+            if (prepared && play == null) {
+                mainHandler.removeCallbacks(playFallback)
+                mainHandler.postDelayed(playFallback, PLAY_TIMEOUT_MS)
+            }
+        }
+        if (play != null) {
+            mainHandler.removeCallbacks(playFallback)
+            if (play.unlocked) {
+                animateTargets(play.startDelay, play.duration)
+            } else {
+                armed = true
+                restoreTargets()
+            }
+        }
+    }
+
+    private fun registerScreenOff(context: Context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                armed = true
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+            ModuleRuntime.onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        }
+    }
+
+    private class PendingPlay(val unlocked: Boolean, val startDelay: Long, val duration: Long)
 
     private fun prepareTargets() {
         val launcher = launcherRef?.get()?.takeUnless { it.isDestroyed || it.isFinishing } ?: return
@@ -337,5 +405,6 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         private const val MIN_DURATION_MS = 900L
         private const val ROW_STAGGER = 0.05f
         private const val MAX_ROW_SPAN = 0.25f
+        private const val PLAY_TIMEOUT_MS = 1500L
     }
 }
