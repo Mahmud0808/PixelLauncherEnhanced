@@ -34,6 +34,7 @@ import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadLauncher
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BlurPanel
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.DragPreviewGlass
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.FolderFrost
@@ -83,6 +84,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
     private var folderLiquid = false
     private var folderStyle = GlassStyle.DEFAULT
     private var folderPanelStyle = GlassStyle.DEFAULT
+    private var batterySaver = BatterySaverHelper.Config()
     private var folderBlurAnimator: ValueAnimator? = null
     private var folderFrost: FolderFrost? = null
     private val previewRect = RectF()
@@ -98,14 +100,21 @@ class OpacityModifier(context: Context) : ModPack(context) {
             recentsBackgroundOpacity = getSliderInt(RECENTS_BACKGROUND_OPACITY, -1) * 255 / 100
             disableRecentsLiveTile = getBoolean(DISABLE_RECENTS_LIVE_TILE, false)
             val folderBackground = PanelBackground.supported(getString(FOLDER_BACKGROUND, BACKGROUND_OFF))
-            val folderEnabled = folderBackground != BACKGROUND_OFF
+            batterySaver = BatterySaverHelper.readConfig(this)
+            val bsFolders = batterySaver.enabled && batterySaver.folders
+            val folderEnabled = folderBackground != BACKGROUND_OFF && !bsFolders
             folderBackgroundBlur = if (folderEnabled) getSliderInt(FOLDER_BACKGROUND_BLUR, DEFAULT_FOLDER_BLUR) else 0
-            folderLiquid = folderBackground == BACKGROUND_LIQUID
+            folderLiquid = folderBackground == BACKGROUND_LIQUID && !bsFolders
             folderStyle = GlassTarget.FOLDERS.readStyle(this::getSliderInt, this::getInt)
             folderPanelStyle = folderStyle.copy(outlineWidth = 0f)
             folderBackgroundOpacity = if (folderEnabled) {
                 getSliderInt(FOLDER_BACKGROUND_OPACITY, DEFAULT_FOLDER_TINT) * 255 / 100
             } else -1
+        }
+
+        if (BatterySaverHelper.isBatterySaverKey(key.firstOrNull())) {
+            WallpaperGlass.onOffsetsChanged()
+            return
         }
 
         if (key.firstOrNull() in setOf(FOLDER_BACKGROUND_OPACITY, FOLDER_BACKGROUND)) reloadLauncher(mContext)
@@ -952,6 +961,10 @@ class OpacityModifier(context: Context) : ModPack(context) {
     }
 
     private fun View.folderIconTint(): Int? {
+        if (batterySaver.enabled && batterySaver.folders) {
+            val fill = BatterySaverHelper.resolveFillColor(context, batterySaver)
+            return fill.takeIf { Color.alpha(it) != 0 }
+        }
         val background = getFieldSilently("mBackground")
         val context = background?.getFieldSilently("mContext") as? Context ?: context
         val base = context.takeIf { folderGlass() }?.folderBackgroundColor()

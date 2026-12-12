@@ -8,6 +8,7 @@ import com.drdisagree.pixellauncherenhanced.data.model.SettingsEntry
 import com.drdisagree.pixellauncherenhanced.data.model.SettingsScreen
 import com.drdisagree.pixellauncherenhanced.ui.fragments.AppDrawerMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.BackupRestore
+import com.drdisagree.pixellauncherenhanced.ui.fragments.BatterySaverMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.GesturesMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.HomeScreenMods
 import com.drdisagree.pixellauncherenhanced.ui.fragments.IconsMods
@@ -34,6 +35,7 @@ object SettingsIndex {
         SettingsScreen(R.xml.icons_mods, R.string.fragment_icons_title, IconsMods::class.java),
         SettingsScreen(R.xml.gestures_mods, R.string.fragment_gestures_title, GesturesMods::class.java),
         SettingsScreen(R.xml.recents_mods, R.string.fragment_recents_title, RecentsMods::class.java),
+        SettingsScreen(R.xml.battery_saver_mods, R.string.fragment_battery_saver_title, BatterySaverMods::class.java),
         SettingsScreen(R.xml.backup_restore, R.string.fragment_backup_title, BackupRestore::class.java),
         SettingsScreen(R.xml.miscellaneous_mods, R.string.fragment_advanced_title, MiscellaneousMods::class.java)
     )

@@ -41,6 +41,7 @@ import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadLauncher
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.DragPreviewGlass
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -69,6 +70,8 @@ class IconGlass(context: Context) : ModPack(context) {
     private var blurRadius = 0
     private var tintOpacity = DEFAULT_TINT
     private var iconStyle = GlassStyle.DEFAULT
+    private var batterySaver = BatterySaverHelper.Config()
+    private val batterySaverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val currentHost = ThreadLocal<View?>()
     private val currentDrawable = ThreadLocal<Drawable?>()
     private val glassNodes = WeakHashMap<Drawable, GlassNode>()
@@ -128,6 +131,12 @@ class IconGlass(context: Context) : ModPack(context) {
             iconStyle = GlassTarget.ICONS.readStyle(this::getSliderInt, this::getInt)
             drawerOpacity = getSliderInt(APP_DRAWER_BACKGROUND_OPACITY, -1) * 255 / 100
             WallpaperGlass.performanceMode = getBoolean(GLASS_PERFORMANCE_MODE, false)
+            batterySaver = BatterySaverHelper.readConfig(this)
+        }
+
+        if (BatterySaverHelper.isBatterySaverKey(key.firstOrNull())) {
+            WallpaperGlass.onOffsetsChanged()
+            return
         }
 
         when (key.firstOrNull()) {
@@ -230,6 +239,18 @@ class IconGlass(context: Context) : ModPack(context) {
                 canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
                 canvas.scale(bounds.width() / pathSize, bounds.height() / pathSize)
                 canvas.scale(visibleAreaFactor, visibleAreaFactor, pathSize / 2f, pathSize / 2f)
+                if (batterySaver.enabled && batterySaver.icons) {
+                    canvas.clipPath(path)
+                    val bsColor = BatterySaverHelper.resolveFillColor(host.context, batterySaver, paint.alpha / 255f)
+                    if (Color.alpha(bsColor) > 0) {
+                        batterySaverPaint.color = bsColor
+                        canvas.drawPaint(batterySaverPaint)
+                    }
+                    canvas.drawBitmap(monoIcon, null, monoBounds, monoPaint)
+                    canvas.restoreToCount(save)
+                    param.result = null
+                    return@runBefore
+                }
                 if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     WallpaperGlass.drawLiquidShadow(
                         canvas, path, host.resources.displayMetrics.density, paint.alpha / 255f,
@@ -657,7 +678,7 @@ class IconGlass(context: Context) : ModPack(context) {
                 view.glassBlurRadius(), view.samplesHome(), BlurPanels.dockBackdropRadius(view),
                 BlurPanels.dockBackdropTint(view), drawerScrimColor(view),
                 view.openFolder()?.let { OpacityModifier.folderFrost(it)?.progress },
-                if (live) WallpaperGlass.generation else 0, WallpaperGlass.isDepthBlurred, iconStyle, liquid
+                if (live) WallpaperGlass.generation else 0, WallpaperGlass.isDepthBlurred, iconStyle, liquid, batterySaver
             )
         }
 

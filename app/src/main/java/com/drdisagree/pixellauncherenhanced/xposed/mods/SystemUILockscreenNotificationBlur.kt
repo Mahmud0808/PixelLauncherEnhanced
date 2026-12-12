@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
@@ -37,6 +38,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
     private var blurDp = DEFAULT_BLUR
     private var tintPercent = DEFAULT_TINT
     private var style = GlassStyle.DEFAULT
+    private var batterySaver = BatterySaverHelper.Config()
 
     @Volatile
     private var statusBarState = -1
@@ -63,6 +65,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             blurDp = getSliderInt(LOCKSCREEN_NOTIF_BLUR_RADIUS, DEFAULT_BLUR)
             tintPercent = getSliderInt(LOCKSCREEN_NOTIF_BLUR_TINT, DEFAULT_TINT)
             style = GlassTarget.LOCKSCREEN_NOTIFICATION.readStyle(this::getSliderInt, this::getInt)
+            batterySaver = BatterySaverHelper.readConfig(this)
         }
         invalidateAll()
     }
@@ -181,6 +184,14 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             }
 
         val density = view.resources.displayMetrics.density
+        if (batterySaver.enabled && batterySaver.lockscreenNotif) {
+            BatterySaverHelper.drawStaticRect(
+                canvas, cardRect, 24f * density, radii, fillPaint, cardPath,
+                view.context, batterySaver, effectiveAlpha
+            )
+            return true
+        }
+
         val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
         val blurRadius = (effectiveBlurDp * density).roundToInt()
 

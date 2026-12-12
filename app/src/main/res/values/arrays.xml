@@ -142,4 +142,30 @@
         <item>zoom</item>
     </string-array>
 
+    <string-array name="battery_saver_color_scheme_str" translatable="false">
+        <item>@string/battery_saver_scheme_system</item>
+        <item>@string/battery_saver_scheme_dark</item>
+        <item>@string/battery_saver_scheme_light</item>
+        <item>@string/battery_saver_scheme_custom</item>
+    </string-array>
+
+    <string-array name="battery_saver_color_scheme_value" translatable="false">
+        <item>system</item>
+        <item>dark</item>
+        <item>light</item>
+        <item>custom</item>
+    </string-array>
+
+    <string-array name="battery_saver_fill_style_str" translatable="false">
+        <item>@string/battery_saver_style_solid</item>
+        <item>@string/battery_saver_style_translucent</item>
+        <item>@string/battery_saver_style_transparent</item>
+    </string-array>
+
+    <string-array name="battery_saver_fill_style_value" translatable="false">
+        <item>solid</item>
+        <item>translucent</item>
+        <item>transparent</item>
+    </string-array>
+
 </resources>

@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import java.util.Collections
@@ -37,6 +38,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
     private var blurDp = DEFAULT_BLUR
     private var tintPercent = DEFAULT_TINT
     private var style = GlassStyle.DEFAULT
+    private var batterySaver = BatterySaverHelper.Config()
     private var installing = false
     private val trackedButtons: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private var startButtonId = 0
@@ -50,6 +52,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             blurDp = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_RADIUS, DEFAULT_BLUR)
             tintPercent = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, DEFAULT_TINT)
             style = GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(this::getSliderInt, this::getInt)
+            batterySaver = BatterySaverHelper.readConfig(this)
         }
         trackedButtons.toList().forEach { button ->
             button.post {
@@ -137,6 +140,13 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             if (bounds.isEmpty || !host.isAttachedToWindow) return
 
             val opacity = currentAlpha / 255f
+            if (batterySaver.enabled && batterySaver.lockscreenShortcut) {
+                BatterySaverHelper.drawStaticCircle(
+                    canvas, bounds, fillPaint, host.context, batterySaver, opacity
+                )
+                return
+            }
+
             val density = host.resources.displayMetrics.density
             val radius = min(bounds.width(), bounds.height()) / 2f
             val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
