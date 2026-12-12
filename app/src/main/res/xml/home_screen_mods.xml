@@ -116,7 +116,7 @@
             android:entries="@array/panel_background_str"
             android:entryValues="@array/panel_background_value"
             android:key="xposed_apppopupbackground"
-            android:summary="@string/app_popup_background_desc"
+            android:summary="@string/panel_background_desc"
             app:summaryWarning="true"
             android:title="@string/app_popup_background_title"
             app:iconSpaceReserved="false" />
@@ -138,7 +138,7 @@
             android:entries="@array/panel_background_str"
             android:entryValues="@array/panel_background_value"
             android:key="xposed_optionspopupbackground"
-            android:summary="@string/options_popup_background_desc"
+            android:summary="@string/panel_background_desc"
             app:summaryWarning="true"
             android:title="@string/options_popup_background_title"
             app:iconSpaceReserved="false" />

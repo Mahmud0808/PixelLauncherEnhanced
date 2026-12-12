@@ -119,6 +119,36 @@ class FolderFrost(private val host: View) {
             content.discardDisplayList()
         }
 
+        ensureWallpaperBlur()
+    }
+
+    fun branch(target: View): FolderFrost? {
+        val source = snapshot ?: return null
+        val image = baked
+        return FolderFrost(target).also { part ->
+            part.maxRadius = maxRadius
+            part.backdropRadius = backdropRadius
+            part.backdropTint = backdropTint
+            part.liquid = liquid
+            part.style = style
+            part.home = home
+            part.shapeSize = shapeSize
+            part.frostScale = frostScale
+            part.snapshot = RenderNode(NODE_NAME).apply {
+                setPosition(0, 0, source.width, source.height)
+                pivotX = 0f
+                pivotY = 0f
+                scaleX = source.scaleX
+                scaleY = source.scaleY
+                val canvas = beginRecording(source.width, source.height)
+                if (image != null) canvas.drawBitmap(image, 0f, 0f, null) else canvas.drawRenderNode(source)
+                endRecording()
+            }
+            part.ensureWallpaperBlur()
+        }
+    }
+
+    private fun ensureWallpaperBlur() {
         if (wallpaperBlur == null) {
             wallpaperBlur = host.callMethodSilently("getViewRootImpl")
                 .callMethodSilently("createBackgroundBlurDrawable") as? Drawable

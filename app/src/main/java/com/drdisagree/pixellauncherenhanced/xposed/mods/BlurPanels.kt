@@ -34,6 +34,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
+import android.view.ViewTreeObserver
 import android.widget.AdapterView
 import android.widget.AnalogClock
 import android.widget.ImageView
@@ -80,11 +81,13 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BlurPanel
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BlurPanelDrawable
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.FolderFrost
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.ResourceIds
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.removeExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
@@ -123,6 +126,10 @@ class BlurPanels(context: Context) : ModPack(context) {
     private val maskBounds = Rect()
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val maskPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    private val popupFrostBounds = Rect()
+    private val popupFrostRect = RectF()
+    private val popupFrostPath = Path()
+    private val popupFrostPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var widgetBlurRadius = 0
     private var widgetBlurTint = 0
     private var widgetClearBackground = false
@@ -156,7 +163,7 @@ class BlurPanels(context: Context) : ModPack(context) {
     private var optionsPopupBlurTint = 0
     private var optionsPopupStyle = GlassStyle.DEFAULT
     private val popupContainerClass: Class<*>? by lazy {
-        findClass("com.android.launcher3.popup.PopupContainerWithArrow", suppressError = true)
+        findClass("com.android.launcher3.popup.PopupContainer", suppressError = true)
     }
     private val optionsPopupClass: Class<*>? by lazy {
         findClass("com.android.launcher3.views.OptionsPopupView", suppressError = true)
@@ -523,9 +530,9 @@ class BlurPanels(context: Context) : ModPack(context) {
                 if (!isOptions && !isAppPopup) return@runAfter
 
                 val container = param.args.getOrNull(0) as? ViewGroup ?: return@runAfter
+                if (isAppPopup) popup.startPopupFrost()
                 val arrow = popup.getFieldSilently("mArrow") as? View
-                val active = if (isOptions) optionsPopupGlass else appPopupGlass
-                arrow?.alpha = if (active) 0f else 1f
+                arrow?.installPopupArrowPanel(popup, isOptions)
 
                 if (!isOptions && container !== popup) return@runAfter
 
@@ -533,10 +540,24 @@ class BlurPanels(context: Context) : ModPack(context) {
                     val child = container.getChildAt(i) ?: continue
                     if (child === arrow || child.visibility != View.VISIBLE) continue
                     if (child.background != null) {
-                        child.installPopupItemPanel(isOptions = isOptions)
+                        child.installPopupItemPanel(popup, isOptions)
                     }
                 }
             }
+
+        findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
+            .hookMethod("animateOpen")
+            .suppressError()
+            .runBefore { param ->
+                val popup = param.thisObject as? ViewGroup ?: return@runBefore
+                if (optionsPopupClass?.isInstance(popup) == true) return@runBefore
+                if (popupContainerClass?.isInstance(popup) == true) popup.startPopupFrost()
+            }
+
+        findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
+            .hookMethod("closeComplete")
+            .suppressError()
+            .runAfter { param -> (param.thisObject as? View)?.stopPopupFrost() }
     }
 
     private fun ViewGroup.onWidgetLayout() {
@@ -749,7 +770,11 @@ class BlurPanels(context: Context) : ModPack(context) {
         return null
     }
 
-    private fun View.installPopupItemPanel(isOptions: Boolean) {
+    private fun popupGlass(isOptions: Boolean) = if (isOptions) optionsPopupGlass else appPopupGlass
+
+    private fun popupTint(isOptions: Boolean) = if (isOptions) optionsPopupBlurTint else appPopupBlurTint
+
+    private fun View.installPopupItemPanel(popup: View, isOptions: Boolean) {
         val original = background ?: return
         if (original.hasBlurPanel()) return
         val color = original.blendedFill()
@@ -757,20 +782,13 @@ class BlurPanels(context: Context) : ModPack(context) {
 
         val shown = object : DrawableWrapper(original) {
             override fun draw(canvas: Canvas) {
-                val active = if (isOptions) optionsPopupGlass else appPopupGlass
-                if (!active) super.draw(canvas)
+                if (!popupGlass(isOptions)) super.draw(canvas)
             }
         }
         val glass = BlurPanelDrawable(shown, onShown = { panel().refreshSoon() }) { canvas ->
-            val active = if (isOptions) optionsPopupGlass else appPopupGlass
-            if (!active || width <= 0 || height <= 0) return@BlurPanelDrawable
+            if (!popupGlass(isOptions) || width <= 0 || height <= 0) return@BlurPanelDrawable
             val alpha = original.alpha / 255f
             if (alpha <= 0f) return@BlurPanelDrawable
-
-            val liquid = if (isOptions) optionsPopupLiquid else appPopupLiquid
-            val style = if (isOptions) optionsPopupStyle else appPopupStyle
-            val blurDp = if (isOptions) optionsPopupBlurRadius else appPopupBlurRadius
-            val tintPercent = if (isOptions) optionsPopupBlurTint else appPopupBlurTint
 
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             val gd = original.findGradientDrawable()
@@ -781,42 +799,205 @@ class BlurPanels(context: Context) : ModPack(context) {
             val defaultCorner = 16.dp(this)
             val topCorner = radii?.get(0) ?: gdRadius ?: original.outlineRadius() ?: defaultCorner
             val bottomCorner = radii?.get(4) ?: topCorner
+            val tintPercent = popupTint(isOptions)
             val tintColor = color?.let {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
             } ?: tint(tintPercent)
-            val blurRadius = blurDp.dp(this)
 
-            val bsPopup = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
-            if (drawBatterySaverIfEnabled(bsPopup, tintColor, canvas, rect, topCorner, radii, alpha)) {
+            if (!isOptions && drawPopupFrost(popup, canvas, topCorner, radii, tintColor, alpha)) {
                 return@BlurPanelDrawable
             }
-
-            if (WallpaperGlass.draw(
-                    host = this,
-                    canvas = canvas,
-                    rect = rect,
-                    corner = topCorner,
-                    bottomCorner = bottomCorner,
-                    blurRadius = blurRadius,
-                    tintColor = tintColor,
-                    alpha = alpha,
-                    liquid = liquid,
-                    style = style
-                )
-            ) return@BlurPanelDrawable
-
-            panel().draw(
-                canvas = canvas,
-                rect = rect,
-                cornerRadius = topCorner,
-                blurRadius = blurRadius,
-                tintColor = tintColor,
-                outline = style.takeUnless { liquid },
-                cornerRadii = radii,
-                opacity = alpha
-            )
+            drawPopupGlass(popup, canvas, isOptions, topCorner, bottomCorner, radii, tintColor, alpha)
         }
         background = glass
+    }
+
+    private fun View.installPopupArrowPanel(popup: View, isOptions: Boolean) {
+        val original = background ?: return
+        if (original.hasBlurPanel()) return
+        hosts.add(this)
+
+        val shown = object : DrawableWrapper(original) {
+            override fun draw(canvas: Canvas) {
+                if (!popupGlass(isOptions)) super.draw(canvas)
+            }
+        }
+        val glass = BlurPanelDrawable(shown, onShown = { panel().refreshSoon() }) { canvas ->
+            if (!popupGlass(isOptions) || width <= 0 || height <= 0) return@BlurPanelDrawable
+
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            val tintPercent = popupTint(isOptions)
+            val tintColor = (popup.getFieldSilently("mArrowColor") as? Int)?.let {
+                ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
+            } ?: tint(tintPercent)
+
+            val layer = canvas.saveLayer(rect, null)
+            if (isOptions || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f)) {
+                drawPopupGlass(popup, canvas, isOptions, 0f, 0f, null, tintColor, 1f, arrow = true)
+            }
+            val mask = canvas.saveLayer(rect, maskPaint)
+            original.draw(canvas)
+            canvas.restoreToCount(mask)
+            canvas.restoreToCount(layer)
+        }
+        background = glass
+    }
+
+    private fun View.drawPopupFrost(
+        popup: View,
+        canvas: Canvas,
+        corner: Float,
+        radii: FloatArray?,
+        tintColor: Int,
+        alpha: Float
+    ): Boolean {
+        if (batterySaver.enabled && batterySaver.appPopup) return false
+        val frost = popupFrostPart(popup) ?: return false
+
+        var dx = 0f
+        var dy = 0f
+        if (parent !== popup.parent) {
+            var view: View = this
+            while (view !== popup) {
+                val next = view.parent as? View ?: return false
+                dx += view.left + view.translationX - next.scrollX
+                dy += view.top + view.translationY - next.scrollY
+                view = next
+            }
+        }
+        val save = canvas.save()
+        canvas.translate(-dx, -dy)
+
+        popupFrostBounds.set(dx.toInt(), dy.toInt(), (dx + width).toInt(), (dy + height).toInt())
+        popupFrostRect.set(popupFrostBounds)
+        val clip = radii?.let {
+            popupFrostPath.reset()
+            popupFrostPath.addRoundRect(popupFrostRect, it, Path.Direction.CW)
+            popupFrostPath
+        }
+        if (frost.progress != alpha) frost.progress = alpha
+        frost.draw(canvas, clip, popupFrostBounds, corner)
+        if (Color.alpha(tintColor) != 0) {
+            popupFrostPaint.color = tintColor
+            popupFrostPaint.alpha = (Color.alpha(tintColor) * alpha).toInt()
+            if (clip != null) canvas.drawPath(clip, popupFrostPaint)
+            else canvas.drawRoundRect(popupFrostRect, corner, corner, popupFrostPaint)
+        }
+        frost.drawOutline(canvas, clip, popupFrostBounds, corner)
+        canvas.restoreToCount(save)
+        return true
+    }
+
+    private fun View.popupFrostPart(popup: View): FolderFrost? {
+        if (!appPopupGlass) return null
+        val tracker = popup.getExtraFieldSilently(POPUP_FROST) as? PopupFrostTracker ?: return null
+        tracker.parts[this]?.let { return it }
+        val host = if (parent === popup.parent) this else popup
+        return tracker.frost.branch(host)?.also { tracker.parts[this] = it }
+    }
+
+    private fun ViewGroup.startPopupFrost() {
+        if (!appPopupGlass || getExtraFieldSilently(POPUP_FROST) != null) return
+        val source = getFieldSilently("originalView") as? View ?: return
+        if (!IconGlass.isDrawerView(source)) return
+        val dragLayer = parent as? ViewGroup ?: return
+        if (dragLayer.width <= 0 || dragLayer.height <= 0) return
+        var activity: Context? = context
+        while (activity is ContextWrapper && activity !is Activity) activity = activity.baseContext
+        val apps = activity.getFieldSilently("mAppsView") as? View ?: return
+
+        val own = appPopupBlurRadius.dp(this)
+        val frost = FolderFrost(this)
+        frost.maxRadius = own
+        frost.backdropRadius = IconGlass.drawerBlur(this, own)
+        frost.backdropTint = IconGlass.drawerBackdropTint(this) ?: 0
+        frost.liquid = appPopupLiquid
+        frost.style = appPopupStyle
+        frost.home = true
+        frost.start(listOf(apps), dragLayer.width, dragLayer.height)
+        val tracker = PopupFrostTracker(this, frost, viewTreeObserver)
+        tracker.observer.addOnPreDrawListener(tracker)
+        setExtraField(POPUP_FROST, tracker)
+    }
+
+    private fun View.stopPopupFrost() {
+        val tracker = removeExtraField(POPUP_FROST) as? PopupFrostTracker ?: return
+        if (tracker.observer.isAlive) tracker.observer.removeOnPreDrawListener(tracker)
+        tracker.parts.values.forEach { it.stop() }
+        tracker.parts.clear()
+        tracker.frost.stop()
+    }
+
+    private class PopupFrostTracker(
+        private val popup: View,
+        val frost: FolderFrost,
+        val observer: ViewTreeObserver
+    ) : ViewTreeObserver.OnPreDrawListener {
+        val parts = HashMap<View, FolderFrost>()
+        private val last = FloatArray(9)
+        private val current = FloatArray(9)
+        private var lastLeft = Int.MIN_VALUE
+        private var lastTop = Int.MIN_VALUE
+
+        override fun onPreDraw(): Boolean {
+            popup.matrix.getValues(current)
+            if (popup.left != lastLeft || popup.top != lastTop || !current.contentEquals(last)) {
+                current.copyInto(last)
+                lastLeft = popup.left
+                lastTop = popup.top
+                parts.keys.forEach { it.invalidate() }
+            }
+            return true
+        }
+    }
+
+    private fun View.drawPopupGlass(
+        popup: View,
+        canvas: Canvas,
+        isOptions: Boolean,
+        topCorner: Float,
+        bottomCorner: Float,
+        radii: FloatArray?,
+        tintColor: Int,
+        alpha: Float,
+        arrow: Boolean = false
+    ) {
+        val plain = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
+        if (drawBatterySaverIfEnabled(plain, tintColor, canvas, rect, topCorner, radii, alpha)) return
+
+        val liquid = !arrow && (if (isOptions) optionsPopupLiquid else appPopupLiquid)
+        val baseStyle = if (isOptions) optionsPopupStyle else appPopupStyle
+        val style = if (arrow) baseStyle.copy(outlineWidth = 0f) else baseStyle
+        val own = (if (isOptions) optionsPopupBlurRadius else appPopupBlurRadius).dp(this)
+        val inDrawer = (popup.getFieldSilently("originalView") as? View)?.let { IconGlass.isDrawerView(it) } == true
+        val blurRadius = if (inDrawer) IconGlass.drawerBlur(this, own) else own
+
+        if (WallpaperGlass.draw(
+                host = this,
+                canvas = canvas,
+                rect = rect,
+                corner = topCorner,
+                bottomCorner = bottomCorner,
+                blurRadius = blurRadius,
+                tintColor = tintColor,
+                alpha = alpha,
+                liquid = liquid,
+                style = style,
+                dimColor = if (inDrawer) IconGlass.drawerBackdropTint(this) ?: 0 else 0,
+                home = inDrawer
+            )
+        ) return
+
+        panel().draw(
+            canvas = canvas,
+            rect = rect,
+            cornerRadius = topCorner,
+            blurRadius = blurRadius,
+            tintColor = tintColor,
+            outline = style.takeUnless { liquid },
+            cornerRadii = radii,
+            opacity = alpha
+        )
     }
 
     private fun View.isSmartspaceBackground(): Boolean {
@@ -2086,6 +2267,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         private const val AI_MODE_BUTTON = "ai_mode_button"
         private const val INNER_PILL_ALPHA = 128
         private const val PANEL_COLOR = "plePanelColor"
+        private const val POPUP_FROST = "plePopupFrost"
         private const val ORIGINAL_BACKGROUND_ALPHA = "pleOriginalBackgroundAlpha"
         private const val ORIGINAL_IMAGE_ALPHA = "pleOriginalImageAlpha"
         private const val SHAPE_MASK = "pleShapeMask"

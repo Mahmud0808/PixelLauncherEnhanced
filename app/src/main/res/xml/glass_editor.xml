@@ -1073,4 +1073,270 @@
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="glass_editor_section_apppopup"
+        android:title="@string/glass_target_app_popup"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupblurradius"
+            android:title="@string/glass_blur_title"
+            app:defaultValue="5"
+            app:iconSpaceReserved="false"
+            app:maxVal="30"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupblurtint"
+            android:title="@string/glass_tint_title"
+            app:defaultValue="40"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassoutlinewidth"
+            android:title="@string/glass_outline_title"
+            app:defaultValue="1"
+            app:iconSpaceReserved="false"
+            app:maxVal="4"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassoutlineopacity"
+            android:title="@string/glass_outline_opacity_title"
+            app:defaultValue="15"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.ColorPreference
+            android:defaultValue="0xffffffff"
+            android:key="xposed_apppopupglassoutlinecolor"
+            android:title="@string/glass_outline_color_title"
+            app:iconSpaceReserved="false"
+            app:showAlphaSlider="false" />
+
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="glass_editor_advanced_apppopup"
+        android:title="@string/glass_advanced_title"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassrefraction"
+            android:title="@string/glass_refraction_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassdepth"
+            android:title="@string/glass_depth_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassdispersion"
+            android:title="@string/glass_dispersion_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="500"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassvibrancy"
+            android:title="@string/glass_vibrancy_title"
+            app:defaultValue="0"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="-100"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassrim"
+            android:title="@string/glass_rim_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="200"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_apppopupglassshadow"
+            android:title="@string/glass_shadow_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="glass_editor_section_optionspopup"
+        android:title="@string/glass_target_options_popup"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupblurradius"
+            android:title="@string/glass_blur_title"
+            app:defaultValue="5"
+            app:iconSpaceReserved="false"
+            app:maxVal="30"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupblurtint"
+            android:title="@string/glass_tint_title"
+            app:defaultValue="40"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassoutlinewidth"
+            android:title="@string/glass_outline_title"
+            app:defaultValue="1"
+            app:iconSpaceReserved="false"
+            app:maxVal="4"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassoutlineopacity"
+            android:title="@string/glass_outline_opacity_title"
+            app:defaultValue="15"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.ColorPreference
+            android:defaultValue="0xffffffff"
+            android:key="xposed_optionspopupglassoutlinecolor"
+            android:title="@string/glass_outline_color_title"
+            app:iconSpaceReserved="false"
+            app:showAlphaSlider="false" />
+
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
+    <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory
+        android:key="glass_editor_advanced_optionspopup"
+        android:title="@string/glass_advanced_title"
+        app:iconSpaceReserved="false">
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassrefraction"
+            android:title="@string/glass_refraction_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassdepth"
+            android:title="@string/glass_depth_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassdispersion"
+            android:title="@string/glass_dispersion_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="500"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassvibrancy"
+            android:title="@string/glass_vibrancy_title"
+            app:defaultValue="0"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="-100"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassrim"
+            android:title="@string/glass_rim_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="200"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_optionspopupglassshadow"
+            android:title="@string/glass_shadow_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="300"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="%" />
+
+    </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
+
 </PreferenceScreen>

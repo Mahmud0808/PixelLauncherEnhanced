@@ -943,6 +943,8 @@ class IconGlass(context: Context) : ModPack(context) {
 
         fun drawerGlassTint(host: View): Int? = instance?.get()?.drawerTint(host)
 
+        fun isDrawerView(view: View): Boolean = instance?.get()?.run { view.isInDrawer() } == true
+
         fun drawerBackdropTint(host: View): Int? = instance?.get()?.drawerTint(host, anywhere = true)
 
         fun drawerBlur(host: View, own: Float): Float {
