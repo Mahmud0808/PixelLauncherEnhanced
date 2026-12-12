@@ -189,7 +189,6 @@
             app:iconSpaceReserved="false" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
-            android:dependency="xposed_unlockhomeanimation"
             android:key="xposed_unlockhomeanimationspeed"
             android:title="@string/unlock_home_animation_speed_title"
             app:defaultValue="100"
@@ -202,7 +201,6 @@
             app:valueFormat="%" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
-            android:dependency="xposed_unlockhomeanimation"
             android:key="xposed_unlockhomeanimationintensity"
             android:title="@string/unlock_home_animation_intensity_title"
             app:defaultValue="100"

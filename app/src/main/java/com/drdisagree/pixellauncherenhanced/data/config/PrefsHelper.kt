@@ -89,6 +89,9 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_PILL_BL
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.WIDGET_CLEAR_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.XPOSED_HOOK_CHECK
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_INTENSITY
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_SPEED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.GLASS_EDITOR_ADVANCED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.GLASS_EDITOR_LINK
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMARTSPACE_BACKGROUND
@@ -198,6 +201,9 @@ object PrefsHelper {
 
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT -> PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND)) != PanelBackground.OFF
+
+            UNLOCK_HOME_ANIMATION_SPEED,
+            UNLOCK_HOME_ANIMATION_INTENSITY -> getBoolean(UNLOCK_HOME_ANIMATION)
 
             SEARCH_BAR_BACKGROUND -> !getBoolean(DESKTOP_SEARCH_BAR) &&
                     !getBoolean(DISABLE_DOCK)
