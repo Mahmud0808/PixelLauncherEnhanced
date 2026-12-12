@@ -353,13 +353,21 @@ class SmartDrawer(context: Context) : ModPack(context) {
             .hookMethod("onBindViewHolder")
             .suppressError()
             .runAfter { param ->
+                val holder = param.args.getOrNull(0) ?: return@runAfter
+                if (holder in cardHolders || holder in headerHolders) return@runAfter
+                val itemView = holder.getFieldSilently("itemView") as? View ?: return@runAfter
+
+                val isExpanding = enabled && expandedCategory != null
+                if (isExpanding) {
+                    applySubmenuIconScale(itemView, boxIconScale)
+                } else if (itemView.getExtraFieldSilently(ORIG_SUBMENU_ICON_SIZE) != null) {
+                    applySubmenuIconScale(itemView, 1f)
+                }
+
                 if (!enabled) return@runAfter
-                val isExpanding = expandedCategory != null
                 val isCollapsing = !isExpanding && SystemClock.uptimeMillis() <= collapseAnimUntilMs
                 if (!isExpanding && !isCollapsing) return@runAfter
 
-                val holder = param.args.getOrNull(0) ?: return@runAfter
-                if (holder in cardHolders || holder in headerHolders) return@runAfter
                 val position = param.args.getOrNull(1) as? Int ?: return@runAfter
                 val apps = param.thisObject.getFieldSilently("mApps") ?: return@runAfter
                 val item = (apps.getFieldSilently("mAdapterItems") as? List<*>)?.getOrNull(position) ?: return@runAfter
@@ -370,7 +378,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
                     if (!animatedCollapseKeys.add("app_$key")) return@runAfter
                 }
 
-                val itemView = holder.getFieldSilently("itemView") as? View ?: return@runAfter
                 if (itemView.visibility != View.VISIBLE) return@runAfter
                 val rowIndex = (item.getFieldSilently("rowIndex") as? Int ?: 0).coerceIn(0, 4)
                 itemView.animate().cancel()
@@ -792,6 +799,17 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val apps = category.apps
         val pad = dp(card, Math.round(CARD_PADDING_DP * boxScale).coerceAtLeast(8))
         val gap = dp(card, Math.round(CARD_GAP_DP * boxScale).coerceAtLeast(4))
+        val margin = if (boxScale < 1f) {
+            dp(card, 6) + Math.round((1f - boxScale) * dp(card, 32))
+        } else {
+            Math.round(dp(card, 6) / boxScale).coerceAtLeast(dp(card, 3))
+        }
+        (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            if (lp.leftMargin != margin || lp.topMargin != margin) {
+                lp.setMargins(margin, margin, margin, margin)
+                card.layoutParams = lp
+            }
+        }
         card.setPadding(pad, pad, pad, pad)
         val screenWidth = card.resources.displayMetrics.widthPixels
 
@@ -800,14 +818,15 @@ class SmartDrawer(context: Context) : ModPack(context) {
             preview.setOnClickListener(null)
             card.setOnClickListener(null)
             card.isClickable = false
-            val rowInnerWidth = (screenWidth - dp(card, 24) - dp(card, 12) - pad * 2)
+            val rowInnerWidth = (screenWidth - dp(card, 24) - margin * 2 - pad * 2)
                 .coerceAtLeast(dp(card, 120))
-            val maxRowCell = ((rowInnerWidth - gap * 3) / 4).coerceAtLeast(dp(card, 28))
+            val maxRowCell = ((rowInnerWidth - gap * 3) / 4).coerceAtLeast(dp(card, 24))
             val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxRowCell
             val cell = Math.round(minOf(sampleIconSize, maxRowCell) * boxIconScale)
-                .coerceIn(dp(card, 24), maxRowCell)
+                .coerceIn(dp(card, 20), maxRowCell)
+            val desiredMinHeight = dp(card, Math.round(132 * boxScale))
             card.minimumHeight = (pad * 2 + dp(card, 20) + dp(card, 12) + cell)
-                .coerceAtLeast(dp(card, Math.round(96 * boxScale)))
+                .coerceAtLeast(desiredMinHeight)
             for (i in 0 until minOf(apps.size, 4)) {
                 val child = createAppIcon(activityContext, preview, apps[i], cell, focusListener) ?: continue
                 val lp = LinearLayout.LayoutParams(cell, cell).apply {
@@ -825,16 +844,19 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.setOnClickListener(null)
         card.isClickable = false
 
-        val cardWidth = (screenWidth - dp(card, 24)) / 2 - dp(card, 12)
+        val cardWidth = (screenWidth - dp(card, 24)) / 2 - margin * 2
         val cardInnerWidth = (cardWidth - pad * 2).coerceAtLeast(dp(card, 80))
-        val maxCell = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 28))
+        val desiredMinHeight = dp(card, Math.round(196 * boxScale))
+        val maxCellByWidth = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 24))
+        val maxCellByHeight = ((desiredMinHeight - pad * 2 - dp(card, 32) - gap) / 2).coerceAtLeast(dp(card, 24))
+        val maxCell = if (boxScale < 1f) minOf(maxCellByWidth, maxCellByHeight) else maxCellByWidth
         val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxCell
         val cell = Math.round(minOf(sampleIconSize, maxCell) * boxIconScale)
-            .coerceIn(dp(card, 24), maxCell)
+            .coerceIn(dp(card, 20), maxCell)
         val miniGap = Math.round(cell * 0.14f).coerceAtLeast(dp(card, 2))
-        val smallSize = ((cell - miniGap) / 2).coerceAtLeast(dp(card, 12))
+        val smallSize = ((cell - miniGap) / 2).coerceAtLeast(dp(card, 10))
         card.minimumHeight = (pad * 2 + dp(card, 20) + dp(card, 12) + cell * 2 + gap)
-            .coerceAtLeast(dp(card, Math.round(140 * boxScale)))
+            .coerceAtLeast(desiredMinHeight)
         val stride = cell + gap
         val grid = FrameLayout(card.context).apply {
             clipChildren = false
@@ -1090,6 +1112,25 @@ class SmartDrawer(context: Context) : ModPack(context) {
     private fun dp(view: View, value: Int): Int =
         dp(view.context, value)
 
+    private fun applySubmenuIconScale(view: View, scale: Float) {
+        val btv = view as? TextView ?: return
+        val iconDrawable = btv.compoundDrawablesRelative.getOrNull(1)
+            ?: btv.compoundDrawables.getOrNull(1)
+            ?: return
+        val orig = (btv.getExtraFieldSilently(ORIG_SUBMENU_ICON_SIZE) as? Int)
+            ?: (btv.getFieldSilently("mIconSize") as? Int)
+            ?: iconDrawable.bounds.width().takeIf { it > 0 }
+            ?: return
+        btv.setExtraField(ORIG_SUBMENU_ICON_SIZE, orig)
+
+        val targetSize = Math.round(orig * scale).coerceAtLeast(dp(btv, 24))
+        btv.setFieldSilently("mIconSize", targetSize)
+        if (iconDrawable.bounds.width() != targetSize || iconDrawable.bounds.height() != targetSize) {
+            iconDrawable.setBounds(0, 0, targetSize, targetSize)
+            btv.setCompoundDrawablesRelative(null, iconDrawable, null, null)
+        }
+    }
+
     private fun dp(context: Context, value: Int): Int =
         Math.round(value * context.resources.displayMetrics.density)
 
@@ -1105,6 +1146,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val HEADER_COUNT_VIEW = "pleSmartHeaderCount"
         private const val CARD_TITLE_VIEW = "pleSmartCardTitle"
         private const val CARD_PREVIEW_VIEW = "pleSmartCardPreview"
+        private const val ORIG_SUBMENU_ICON_SIZE = "pleSmartOrigIconSize"
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
