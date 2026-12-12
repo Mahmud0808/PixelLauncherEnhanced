@@ -59,6 +59,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getStaticFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
+import java.lang.ref.WeakReference
 import java.lang.reflect.Modifier
 import java.text.Collator
 import java.util.Collections
@@ -75,13 +76,16 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val isRow: Boolean = false
     ) {
         val components: List<ComponentName?> = apps.map { it.getFieldSilently("componentName") as? ComponentName }
+        private val bitmaps: List<Any?> = apps.map { it.getFieldSilently("bitmap") }
 
         fun sameContent(other: SmartCategory): Boolean =
             id == other.id &&
                 isHeader == other.isHeader &&
                 isRow == other.isRow &&
                 title == other.title &&
-                components == other.components
+                components == other.components &&
+                bitmaps.size == other.bitmaps.size &&
+                bitmaps.indices.all { bitmaps[it] === other.bitmaps[it] }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -143,6 +147,42 @@ class SmartDrawer(context: Context) : ModPack(context) {
         hookAppsList()
         hookAdapter()
         hookStateReset()
+        hookIconUpdates()
+    }
+
+    private val iconRefreshRunnable = Runnable { if (enabled) refreshLists() }
+
+    private fun hookIconUpdates() {
+        findClass("com.android.launcher3.BubbleTextView", suppressError = true)
+            .hookMethod("reapplyItemInfo")
+            .suppressError()
+            .runAfter { param ->
+                val btv = param.thisObject as? TextView ?: return@runAfter
+                @Suppress("UNCHECKED_CAST")
+                val miniRef = btv.getExtraFieldSilently(MINI_IMAGE_VIEW) as? WeakReference<ImageView>
+                miniRef?.get()?.let { imageView ->
+                    val drawable = btv.compoundDrawablesRelative.getOrNull(1)
+                        ?: btv.compoundDrawables.getOrNull(1)
+                    if (drawable != null) {
+                        imageView.setImageDrawable(drawable)
+                    }
+                }
+                val smartSize = btv.getExtraFieldSilently(SMART_APP_ICON_SIZE) as? Int
+                if (smartSize != null) {
+                    styleSmartAppIcon(btv, smartSize)
+                }
+            }
+
+        listOf("com.android.launcher3.Launcher", "com.android.launcher3.ModelCallbacks").forEach { className ->
+            findClass(className, suppressError = true)
+                .hookMethod("bindAppsAdded", "bindItemsUpdated")
+                .suppressError()
+                .runAfter {
+                    if (!enabled) return@runAfter
+                    mainHandler.removeCallbacks(iconRefreshRunnable)
+                    mainHandler.postDelayed(iconRefreshRunnable, 150L)
+                }
+        }
     }
 
     private fun hookAppsList() {
@@ -927,11 +967,13 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
         btv.callMethodSilently("reset")
         btv.callMethodSilently("applyFromApplicationInfo", appInfo)
+        btv.callMethodSilently("verifyHighRes")
         val drawable = btv.compoundDrawablesRelative.getOrNull(1)
             ?: btv.compoundDrawables.getOrNull(1)
             ?: return null
 
         return ImageView(parent.context).apply {
+            btv.setExtraField(MINI_IMAGE_VIEW, WeakReference(this))
             setImageDrawable(drawable)
             scaleType = ImageView.ScaleType.FIT_CENTER
             isClickable = false
@@ -957,26 +999,10 @@ class SmartDrawer(context: Context) : ModPack(context) {
 
         btv.callMethodSilently("reset")
         btv.setFieldSilently("mIconSize", size)
+        btv.setExtraField(SMART_APP_ICON_SIZE, size)
         btv.callMethodSilently("applyFromApplicationInfo", appInfo)
-        btv.callMethodSilently("setTextVisibility", false)
-        btv.callMethodSilently("setCenterVertically", false)
-        btv.apply {
-            text = ""
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
-            includeFontPadding = false
-            compoundDrawablePadding = 0
-            gravity = Gravity.CENTER
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(0, 0, 0, 0)
-            val iconDrawable = compoundDrawablesRelative.getOrNull(1) ?: compoundDrawables.getOrNull(1)
-            if (iconDrawable != null && (iconDrawable.bounds.width() != size || iconDrawable.bounds.height() != size)) {
-                iconDrawable.setBounds(0, 0, size, size)
-                setCompoundDrawablesRelative(null, iconDrawable, null, null)
-            }
-        }
+        btv.callMethodSilently("verifyHighRes")
+        styleSmartAppIcon(btv, size)
 
         (activityContext.callMethodSilently("getItemOnClickListener") as? View.OnClickListener)?.let {
             btv.setOnClickListener(it)
@@ -1005,6 +1031,28 @@ class SmartDrawer(context: Context) : ModPack(context) {
         }
         container.addView(btv, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         return container
+    }
+
+    private fun styleSmartAppIcon(btv: TextView, size: Int) {
+        btv.callMethodSilently("setTextVisibility", false)
+        btv.callMethodSilently("setCenterVertically", false)
+        btv.apply {
+            text = ""
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 0f)
+            includeFontPadding = false
+            compoundDrawablePadding = 0
+            gravity = Gravity.CENTER
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(0, 0, 0, 0)
+            val iconDrawable = compoundDrawablesRelative.getOrNull(1) ?: compoundDrawables.getOrNull(1)
+            if (iconDrawable != null && (iconDrawable.bounds.width() != size || iconDrawable.bounds.height() != size)) {
+                iconDrawable.setBounds(0, 0, size, size)
+                setCompoundDrawablesRelative(null, iconDrawable, null, null)
+            }
+        }
     }
 
     @SuppressLint("DiscouragedApi")
@@ -1147,6 +1195,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         private const val CARD_TITLE_VIEW = "pleSmartCardTitle"
         private const val CARD_PREVIEW_VIEW = "pleSmartCardPreview"
         private const val ORIG_SUBMENU_ICON_SIZE = "pleSmartOrigIconSize"
+        private const val MINI_IMAGE_VIEW = "pleSmartMiniImageView"
+        private const val SMART_APP_ICON_SIZE = "pleSmartAppIconSize"
         private const val CARD_RADIUS_DP = 28
         private const val CARD_PADDING_DP = 16
         private const val CARD_GAP_DP = 12
