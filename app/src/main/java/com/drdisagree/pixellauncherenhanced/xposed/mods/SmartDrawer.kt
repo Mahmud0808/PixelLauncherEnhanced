@@ -35,6 +35,8 @@ import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.R
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_BOX_ICON_SIZE
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_BOX_SIZE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_ENABLED
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_EXCLUDED_APPS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_GROUPS
@@ -85,6 +87,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var enabled = false
     private var resetOnClose = true
+    private var boxScale = 1f
+    private var boxIconScale = 1f
     private var pinnedEnabled = false
     private var pinnedPackages: List<String> = emptyList()
     private var customGroups: List<DrawerFolder> = emptyList()
@@ -107,6 +111,8 @@ class SmartDrawer(context: Context) : ModPack(context) {
         Xprefs.apply {
             enabled = getBoolean(SMART_DRAWER_ENABLED, false)
             resetOnClose = getBoolean(SMART_DRAWER_RESET_ON_CLOSE, true)
+            boxScale = (getSliderInt(SMART_DRAWER_BOX_SIZE, 100) / 100f).coerceIn(0.75f, 1.3f)
+            boxIconScale = (getSliderInt(SMART_DRAWER_BOX_ICON_SIZE, 100) / 100f).coerceIn(0.6f, 1f)
             pinnedEnabled = getBoolean(SMART_DRAWER_PINNED_ENABLED, false)
             pinnedPackages = SmartDrawerSettings.parsePinnedApps(getString(SMART_DRAWER_PINNED_APPS, null))
             customGroups = DrawerFolder.parse(getString(SMART_DRAWER_GROUPS, null))
@@ -120,6 +126,12 @@ class SmartDrawer(context: Context) : ModPack(context) {
             SMART_DRAWER_PINNED_APPS,
             SMART_DRAWER_GROUPS,
             SMART_DRAWER_EXCLUDED_APPS -> mainHandler.post { refreshLists() }
+
+            SMART_DRAWER_BOX_SIZE,
+            SMART_DRAWER_BOX_ICON_SIZE -> {
+                cardHolders.values.forEach { it.setExtraField(SMART_CATEGORY, null) }
+                mainHandler.post { refreshLists() }
+            }
         }
     }
 
@@ -778,7 +790,9 @@ class SmartDrawer(context: Context) : ModPack(context) {
         preview.removeAllViews()
 
         val apps = category.apps
-        val gap = dp(card, CARD_GAP_DP)
+        val pad = dp(card, Math.round(CARD_PADDING_DP * boxScale).coerceAtLeast(8))
+        val gap = dp(card, Math.round(CARD_GAP_DP * boxScale).coerceAtLeast(4))
+        card.setPadding(pad, pad, pad, pad)
         val screenWidth = card.resources.displayMetrics.widthPixels
 
         if (category.isRow) {
@@ -786,11 +800,14 @@ class SmartDrawer(context: Context) : ModPack(context) {
             preview.setOnClickListener(null)
             card.setOnClickListener(null)
             card.isClickable = false
-            val rowInnerWidth = (screenWidth - dp(card, 24) - dp(card, 12) - dp(card, CARD_PADDING_DP) * 2)
+            val rowInnerWidth = (screenWidth - dp(card, 24) - dp(card, 12) - pad * 2)
                 .coerceAtLeast(dp(card, 120))
-            val maxRowCell = ((rowInnerWidth - gap * 3) / 4).coerceAtLeast(dp(card, 36))
+            val maxRowCell = ((rowInnerWidth - gap * 3) / 4).coerceAtLeast(dp(card, 28))
             val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxRowCell
-            val cell = minOf(sampleIconSize, maxRowCell)
+            val cell = Math.round(minOf(sampleIconSize, maxRowCell) * boxIconScale)
+                .coerceIn(dp(card, 24), maxRowCell)
+            card.minimumHeight = (pad * 2 + dp(card, 20) + dp(card, 12) + cell)
+                .coerceAtLeast(dp(card, Math.round(96 * boxScale)))
             for (i in 0 until minOf(apps.size, 4)) {
                 val child = createAppIcon(activityContext, preview, apps[i], cell, focusListener) ?: continue
                 val lp = LinearLayout.LayoutParams(cell, cell).apply {
@@ -809,11 +826,15 @@ class SmartDrawer(context: Context) : ModPack(context) {
         card.isClickable = false
 
         val cardWidth = (screenWidth - dp(card, 24)) / 2 - dp(card, 12)
-        val cardInnerWidth = (cardWidth - dp(card, CARD_PADDING_DP) * 2).coerceAtLeast(dp(card, 80))
-        val maxCell = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 36))
+        val cardInnerWidth = (cardWidth - pad * 2).coerceAtLeast(dp(card, 80))
+        val maxCell = ((cardInnerWidth - gap) / 2).coerceAtLeast(dp(card, 28))
         val sampleIconSize = apps.firstOrNull()?.let { resolveAppIconSize(activityContext, card, it) } ?: maxCell
-        val cell = minOf(sampleIconSize, maxCell)
-        val smallSize = (cell * 0.43f).toInt().coerceAtLeast(dp(card, 18))
+        val cell = Math.round(minOf(sampleIconSize, maxCell) * boxIconScale)
+            .coerceIn(dp(card, 24), maxCell)
+        val miniGap = Math.round(cell * 0.14f).coerceAtLeast(dp(card, 2))
+        val smallSize = ((cell - miniGap) / 2).coerceAtLeast(dp(card, 12))
+        card.minimumHeight = (pad * 2 + dp(card, 20) + dp(card, 12) + cell * 2 + gap)
+            .coerceAtLeast(dp(card, Math.round(140 * boxScale)))
         val stride = cell + gap
         val grid = FrameLayout(card.context).apply {
             clipChildren = false
@@ -825,7 +846,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         val count = minOf(apps.size, 4)
         for (i in 0 until count) {
             val child: View = if (apps.size > 4 && i == 3) {
-                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), smallSize, expandClick)
+                createMiniCluster(card, activityContext, apps.subList(3, minOf(apps.size, 7)), smallSize, miniGap, expandClick)
             } else {
                 createAppIcon(activityContext, card, apps[i], cell, focusListener)
                     ?: continue
@@ -846,6 +867,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
         activityContext: Context,
         apps: List<Any>,
         smallSize: Int,
+        gap: Int,
         expandClick: View.OnClickListener
     ): View {
         val container = FrameLayout(parent.context).apply {
@@ -853,7 +875,6 @@ class SmartDrawer(context: Context) : ModPack(context) {
             isFocusable = true
             setOnClickListener(expandClick)
         }
-        val gap = dp(parent, 4)
         val gridSize = smallSize * 2 + gap
         val grid = FrameLayout(parent.context)
         container.addView(grid, FrameLayout.LayoutParams(gridSize, gridSize, Gravity.CENTER))

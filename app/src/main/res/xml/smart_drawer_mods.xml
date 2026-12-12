@@ -33,6 +33,30 @@
             android:title="@string/smart_drawer_reset_on_close_title"
             app:iconSpaceReserved="false" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_smartdrawerboxsize"
+            android:title="@string/smart_drawer_box_size_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="130"
+            app:minVal="75"
+            app:showDefaultIndicator="true"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_smartdrawerboxiconsize"
+            android:title="@string/smart_drawer_box_icon_size_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="100"
+            app:minVal="60"
+            app:showDefaultIndicator="true"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
     <com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory

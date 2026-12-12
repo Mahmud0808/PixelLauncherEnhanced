@@ -849,5 +849,7 @@
     <string name="battery_saver_opacity_title">Background opacity</string>
     <string name="battery_saver_components_title">Disable blur for</string>
     <string name="battery_saver_drawer_search_title">App drawer search bar</string>
+    <string name="smart_drawer_box_size_title">Box size</string>
+    <string name="smart_drawer_box_icon_size_title">Box icon size</string>
 
 </resources>
