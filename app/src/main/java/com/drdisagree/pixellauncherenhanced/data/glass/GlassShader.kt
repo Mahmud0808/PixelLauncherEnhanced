@@ -117,6 +117,107 @@ object GlassShader {
         }
     """
 
+    const val KEYED = """
+        uniform shader content;
+        uniform shader image;
+        uniform float2 size;
+        uniform float3 fillColor;
+        uniform float4 tint;
+        uniform float liquid;
+        uniform float refraction;
+        uniform float edge;
+        uniform float dispersion;
+        uniform float rim;
+        uniform float saturation;
+        uniform float4 dim;
+        uniform float4 outline;
+        uniform float outlineWidth;
+        uniform float3 arrow;
+        uniform shader apps;
+        uniform float useApps;
+
+        float cover(float2 p) {
+            if (arrow.z != 0.0 && p.x >= arrow.x && p.x <= arrow.y) {
+                if ((arrow.z > 0.0 && p.y >= size.y - 1.0) || (arrow.z < 0.0 && p.y <= 1.0)) return 1.0;
+            }
+            if (p.x < 0.0 || p.y < 0.0 || p.x > size.x || p.y > size.y) return 0.0;
+            return content.eval(p).a;
+        }
+
+        half4 main(float2 coord) {
+            half4 c = content.eval(coord);
+            if (c.a < 0.004) return half4(0.0);
+            float4 pc = float4(c);
+            float4 fill = float4(fillColor, 1.0);
+            float4 above = (pc - fill) / max(1.0 - fill, 0.0001);
+            float4 below = (fill - pc) / max(fill, 0.0001);
+            float4 k = mix(below, above, step(fill, pc));
+            float key = clamp(max(max(k.r, k.g), max(k.b, k.a)), 0.0, 1.0);
+            if (key > 0.999) return c;
+
+            float3 tintColor = float3(tint.rgb);
+            float limit = 0.5 * fill.a;
+            float dist = edge;
+            float2 normal = float2(0.0);
+            if (liquid > 0.5 || outline.a > 0.0) {
+                for (int i = 0; i < 12; i++) {
+                    float angle = float(i) * 0.5235988;
+                    float2 dir = float2(cos(angle), sin(angle));
+                    for (int s = 1; s <= 6; s++) {
+                        float far = edge * float(s) / 6.0;
+                        if (cover(coord + dir * far) < limit) {
+                            float near = edge * float(s - 1) / 6.0;
+                            for (int r = 0; r < 4; r++) {
+                                float mid = (near + far) * 0.5;
+                                if (cover(coord + dir * mid) < limit) far = mid; else near = mid;
+                            }
+                            dist = min(dist, far);
+                            float w = 1.0 - far / edge;
+                            normal += dir * w * w;
+                            break;
+                        }
+                    }
+                }
+            }
+            normal = normal / max(length(normal), 0.0001);
+
+            float band = clamp(1.0 - dist / max(edge, 1.0), 0.0, 1.0);
+            float bend = band * band * band * liquid;
+            float2 offset = -normal * refraction * bend;
+
+            half4 g;
+            g.r = image.eval(coord + offset * (1.0 + dispersion)).r;
+            g.g = image.eval(coord + offset).g;
+            g.b = image.eval(coord + offset * (1.0 - dispersion)).b;
+            g.a = 1.0;
+            half luma = dot(g.rgb, half3(0.2126, 0.7152, 0.0722));
+            g.rgb = clamp(mix(half3(luma), g.rgb, half(saturation)), 0.0, 1.0);
+            g.rgb = mix(g.rgb, half3(dim.rgb), half(dim.a));
+            if (useApps > 0.5) {
+                half4 a = apps.eval(coord + offset);
+                g.rgb = a.rgb + g.rgb * (1.0 - a.a);
+            }
+
+            if (liquid > 0.5) {
+                float rimBand = smoothstep(-2.5, 0.0, -dist);
+                float light = clamp(dot(normal, normalize(float2(-0.5, -0.85))), 0.0, 1.0);
+                float shade = clamp(dot(normal, normalize(float2(0.5, 0.85))), 0.0, 1.0);
+                g.rgb += half3(rim * rimBand * (0.18 + 0.5 * light));
+                g.rgb += half3(rim * bend * 0.12 * light);
+                g.rgb -= half3(rim * bend * 0.06 * shade);
+                g.rgb += half3(0.03);
+                g.rgb = mix(g.rgb, half3(tintColor), half(tint.a));
+            } else {
+                g.rgb = mix(g.rgb, half3(tintColor), half(tint.a));
+                float line = (1.0 - smoothstep(outlineWidth - 0.5, outlineWidth + 0.5, dist)) * outline.a;
+                g.rgb = mix(g.rgb, half3(outline.rgb), half(line));
+            }
+
+            float4 result = clamp(pc + (float4(float3(g.rgb), 1.0) - fill) * (1.0 - key), 0.0, 1.0);
+            return half4(result);
+        }
+    """
+
     fun baseRefraction(width: Float, height: Float): Float = minOf(width, height) * REFRACTION_RATIO
 
     fun edgeWidth(width: Float, height: Float, style: GlassStyle): Float =

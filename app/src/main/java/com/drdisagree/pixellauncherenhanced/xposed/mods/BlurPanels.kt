@@ -7,16 +7,22 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -28,6 +34,7 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.ScaleDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.VectorDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -90,6 +97,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.removeExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getStaticFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
@@ -170,6 +178,13 @@ class BlurPanels(context: Context) : ModPack(context) {
     }
     private val optionsPopupClass: Class<*>? by lazy {
         findClass("com.android.launcher3.views.OptionsPopupView", suppressError = true)
+    }
+    private val composeViewClass: Class<*>? by lazy {
+        findClass("androidx.compose.ui.platform.ComposeView", suppressError = true)
+    }
+    private val composeCornerDp: Float? by lazy {
+        findClass("com.android.launcher3.popup.ui.ComposePopupStyles", suppressError = true)
+            .getStaticFieldSilently("popupCornerRadius") as? Float
     }
     private val smartspaceCardClasses: List<Class<*>> by lazy {
         listOfNotNull(
@@ -267,12 +282,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         }
 
         if (BatterySaverHelper.isBatterySaverKey(key.firstOrNull())) {
-            hosts.toList().forEach {
-                it.post {
-                    it.background?.invalidateSelf()
-                    it.invalidate()
-                }
-            }
+            hosts.toList().forEach { it.post { it.refreshPanelHost() } }
             return
         }
 
@@ -306,12 +316,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             OPTIONS_POPUP_BACKGROUND,
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT,
-            in PANEL_STYLE_KEYS -> hosts.toList().forEach {
-                it.post {
-                    it.background?.invalidateSelf()
-                    it.invalidate()
-                }
-            }
+            in PANEL_STYLE_KEYS -> hosts.toList().forEach { it.post { it.refreshPanelHost() } }
 
             WIDGET_BACKGROUND,
             SEARCH_BAR_BACKGROUND,
@@ -547,6 +552,11 @@ class BlurPanels(context: Context) : ModPack(context) {
                     }
                 }
             }
+
+        popupContainerClass
+            .hookMethod("showComposePopup")
+            .suppressError()
+            .runAfter { param -> (param.thisObject as? ViewGroup)?.installComposeGlass() }
 
         findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
             .hookMethod("updateArrowColor")
@@ -861,6 +871,8 @@ class BlurPanels(context: Context) : ModPack(context) {
         join.panel = WeakReference(this)
         join.arrowX = ax
         join.arrowY = ay
+        join.arrowWidth = aw
+        join.arrowDown = down
         join.tint = tintColor
 
         val inset = 1.dp(this)
@@ -955,8 +967,140 @@ class BlurPanels(context: Context) : ModPack(context) {
         val radii = FloatArray(8)
         var arrowX = 0f
         var arrowY = 0f
+        var arrowWidth = 0f
+        var arrowDown = false
         var tint = 0
         var key: Any = Unit
+    }
+
+    private fun View.refreshPanelHost() {
+        (getExtraFieldSilently(COMPOSE_POPUP) as? View)?.let { applyComposeGlass(it) }
+        background?.invalidateSelf()
+        invalidate()
+    }
+
+    private fun ViewGroup.installComposeGlass() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val compose = (0 until childCount).map { getChildAt(it) }
+            .firstOrNull { composeViewClass?.isInstance(it) == true } ?: return
+        if (compose.getExtraFieldSilently(COMPOSE_POPUP) != null) return
+        setExtraField(COMPOSE_GLASS, compose)
+        compose.setExtraField(COMPOSE_POPUP, this)
+        hosts.add(compose)
+        WallpaperGlass.setRefresher(compose) {
+            compose.applyComposeGlass(this)
+            true
+        }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> compose.applyComposeGlass(this) }
+        compose.applyComposeGlass(this)
+    }
+
+    private val emptyShader: BitmapShader by lazy {
+        BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    }
+
+    private fun View.composeAppsShader(popup: View, radius: Float): Shader? {
+        if (popup.getExtraFieldSilently(POPUP_FROST) == null) (popup as? ViewGroup)?.startPopupFrost()
+        val frost = (popup.getExtraFieldSilently(POPUP_FROST) as? PopupFrostTracker)?.frost ?: return null
+        val bitmap = frost.blurredSnapshot(radius) ?: return null
+        val layer = popup.parent as? View ?: return null
+        val own = IntArray(2).also { getLocationInWindow(it) }
+        val origin = IntArray(2).also { layer.getLocationInWindow(it) }
+        val scale = frost.snapshotScale
+        val matrix = Matrix().apply {
+            setScale(1f / scale, 1f / scale)
+            postTranslate((origin[0] - own[0]).toFloat(), (origin[1] - own[1]).toFloat())
+        }
+        return BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
+    }
+
+    private fun View.composeFill(popup: View): Int =
+        (popup.getFieldSilently("mArrowColor") as? Int)?.let { ColorUtils.setAlphaComponent(it, 255) } ?: Color.WHITE
+
+    private fun View.composeCorner(): Float =
+        composeCornerDp?.let { it * resources.displayMetrics.density } ?: 28.dp(this)
+
+    private fun View.composeTint(popup: View): Int =
+        ColorUtils.setAlphaComponent(composeFill(popup), appPopupBlurTint.coerceIn(0, 100) * 255 / 100)
+
+    private fun View.composeJoin(popup: View): PopupJoin? {
+        val corner = minOf(composeCorner(), minOf(width, height) / 2f)
+        val join = updatePopupJoin(popup, corner, corner, null, composeTint(popup))
+        val arrowKey = join?.let { listOf(it.arrowX, it.arrowWidth, it.arrowDown) }
+        if (arrowKey != getExtraFieldSilently(COMPOSE_ARROW)) post { applyComposeGlass(popup) }
+        return join
+    }
+
+    private fun View.applyComposeGlass(popup: View) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val liquid = appPopupLiquid
+        val style = appPopupStyle
+        val plain = batterySaver.enabled && batterySaver.appPopup
+        if (!appPopupGlass || plain || width <= 0 || height <= 0 || !isAttachedToWindow) {
+            setRenderEffect(null)
+            return
+        }
+
+        val inDrawer = (popup.getFieldSilently("originalView") as? View)?.let { IconGlass.isDrawerView(it) } == true
+        val own = appPopupBlurRadius.dp(this)
+        val blurRadius = if (inDrawer) IconGlass.drawerBlur(this, own) else own
+        val image = WallpaperGlass.viewShader(this, blurRadius, liquid, inDrawer)
+        if (image == null) {
+            setRenderEffect(null)
+            return
+        }
+
+        val shader = getExtraFieldSilently(COMPOSE_SHADER) as? RuntimeShader
+            ?: RuntimeShader(GlassShader.KEYED).also { setExtraField(COMPOSE_SHADER, it) }
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val density = resources.displayMetrics.density
+        val fill = composeFill(popup)
+        val reach = minOf(w, h, composeCorner() * 4f)
+        val corner = minOf(composeCorner(), minOf(w, h) / 2f)
+        val join = updatePopupJoin(popup, corner, corner, null, composeTint(popup))
+        setExtraField(COMPOSE_ARROW, join?.let { listOf(it.arrowX, it.arrowWidth, it.arrowDown) })
+
+        val apps = if (inDrawer) composeAppsShader(popup, own) else null
+        shader.setInputShader("image", image)
+        shader.setInputShader("apps", apps ?: emptyShader)
+        shader.setFloatUniform("useApps", if (apps != null) 1f else 0f)
+        shader.setFloatUniform("size", w, h)
+        shader.setFloatUniform("fillColor", Color.red(fill) / 255f, Color.green(fill) / 255f, Color.blue(fill) / 255f)
+        shader.setFloatUniform(
+            "tint",
+            Color.red(fill) / 255f,
+            Color.green(fill) / 255f,
+            Color.blue(fill) / 255f,
+            appPopupBlurTint.coerceIn(0, 100) / 100f
+        )
+        shader.setFloatUniform("liquid", if (liquid) 1f else 0f)
+        GlassShader.applyStyle(shader, reach, reach, style)
+        GlassShader.setDim(
+            shader,
+            WallpaperGlass.backdropTint(this, if (inDrawer) IconGlass.drawerBackdropTint(this) ?: 0 else 0)
+        )
+        val outlineAlpha = if (liquid) 0f else style.outlineOpacity.coerceIn(0f, 1f)
+        shader.setFloatUniform(
+            "outline",
+            Color.red(style.outlineColor) / 255f,
+            Color.green(style.outlineColor) / 255f,
+            Color.blue(style.outlineColor) / 255f,
+            if (style.outlineWidth > 0f) outlineAlpha else 0f
+        )
+        shader.setFloatUniform("outlineWidth", style.outlineWidth * density)
+        if (join != null) {
+            val inset = minOf(join.arrowWidth / 4f, 2f * density)
+            shader.setFloatUniform(
+                "arrow",
+                join.arrowX + inset,
+                join.arrowX + join.arrowWidth - inset,
+                if (join.arrowDown) 1f else -1f
+            )
+        } else {
+            shader.setFloatUniform("arrow", 0f, 0f, 0f)
+        }
+        setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"))
     }
 
     private fun View.installPopupArrowPanel(popup: View, isOptions: Boolean) {
@@ -973,7 +1117,9 @@ class BlurPanels(context: Context) : ModPack(context) {
             if (!popupGlass(isOptions) || width <= 0 || height <= 0) return@BlurPanelDrawable
 
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
-            val join = (popup.getExtraFieldSilently(POPUP_JOIN) as? PopupJoin)?.takeIf { it.panel?.get()?.isAttachedToWindow == true }
+            val compose = popup.getExtraFieldSilently(COMPOSE_GLASS) as? View
+            val join = (compose?.composeJoin(popup) ?: popup.getExtraFieldSilently(POPUP_JOIN) as? PopupJoin)
+                ?.takeIf { it.panel?.get()?.isAttachedToWindow == true }
             val tintPercent = popupTint(isOptions)
             val tintColor = join?.tint ?: (popup.getFieldSilently("mArrowColor") as? Int)?.let {
                 ColorUtils.setAlphaComponent(it, tintPercent.coerceIn(0, 100) * 255 / 100)
@@ -985,7 +1131,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 popupJoinArrowPath.offset(-it.arrowX, -it.arrowY)
                 popupJoinArrowPath
             }
-            if (isOptions || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f, joinPath)) {
+            if (isOptions || compose != null || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f, joinPath)) {
                 val joined = join != null && run {
                     val save = canvas.save()
                     canvas.translate(-join.arrowX, -join.arrowY)
@@ -2452,6 +2598,10 @@ class BlurPanels(context: Context) : ModPack(context) {
         private const val PANEL_COLOR = "plePanelColor"
         private const val POPUP_FROST = "plePopupFrost"
         private const val POPUP_JOIN = "plePopupJoin"
+        private const val COMPOSE_GLASS = "pleComposeGlass"
+        private const val COMPOSE_POPUP = "pleComposePopup"
+        private const val COMPOSE_SHADER = "pleComposeShader"
+        private const val COMPOSE_ARROW = "pleComposeArrow"
         private const val ORIGINAL_BACKGROUND_ALPHA = "pleOriginalBackgroundAlpha"
         private const val ORIGINAL_IMAGE_ALPHA = "pleOriginalImageAlpha"
         private const val SHAPE_MASK = "pleShapeMask"
