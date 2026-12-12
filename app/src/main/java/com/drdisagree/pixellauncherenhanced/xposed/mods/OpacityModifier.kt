@@ -58,7 +58,9 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.hook.HookParam
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
 import java.lang.ref.WeakReference
+import java.lang.reflect.Modifier
 
 class OpacityModifier(context: Context) : ModPack(context) {
 
@@ -318,6 +320,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
                     )
                 }
             }
+
+        RECENTS_SCRIM_CALLERS.forEach { (className, methodName) ->
+            findClass(className, suppressError = true)?.declaredMethods
+                ?.filter { it.name == methodName && !Modifier.isAbstract(it.modifiers) }
+                ?.forEach { runCatching { ModuleRuntime.module.deoptimize(it) } }
+        }
 
         hintStateClass
             .hookMethod("getWorkspaceScrimColor")
@@ -1015,6 +1023,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
     companion object {
         private var instance: WeakReference<OpacityModifier>? = null
+
+        private val RECENTS_SCRIM_CALLERS = listOf(
+            "com.android.quickstep.fallback.FallbackRecentsStateController" to "setProperties",
+            "com.android.quickstep.FallbackActivityInterface" to "getOverviewScrimColorForState",
+            "com.android.quickstep.FallbackWindowInterface" to "getOverviewScrimColorForState"
+        )
 
         fun folderFrost(folder: View): FolderFrost? = folder.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost
 
