@@ -2,6 +2,7 @@ package com.drdisagree.pixellauncherenhanced.xposed.mods
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.os.Handler
@@ -17,14 +18,14 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BlurPanel
-import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.Helpers.toPx
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callStaticMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import java.lang.ref.WeakReference
 import java.util.Collections
-import kotlin.math.hypot
+import kotlin.math.abs
+import kotlin.math.sign
 
 class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
@@ -35,13 +36,17 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     @Volatile
     private var prepared = false
+
+    @Volatile
+    private var handlingUnlock = false
     private var targets: List<AnimTarget> = emptyList()
-    private var runningAnimations = 0
+    private val unclipped = mutableMapOf<ViewGroup, Pair<Boolean, Boolean>>()
+    private var animator: ValueAnimator? = null
     private var launcherRef: WeakReference<Activity>? = null
     private var floatingViewClass: Class<*>? = null
     private val hookedControllerClasses: MutableSet<Class<*>> = Collections.synchronizedSet(HashSet())
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val iconInterpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
@@ -77,14 +82,17 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         launcherClass
             .hookMethod("onPause")
             .suppressError()
-            .runAfter { restoreTargets() }
+            .runAfter {
+                handlingUnlock = false
+                restoreTargets()
+            }
 
         launcherClass
             .hookMethod("onWindowFocusChanged")
             .parameters(Boolean::class.javaPrimitiveType!!)
             .suppressError()
             .runAfter { param ->
-                if (param.args.getOrNull(0) == true && prepared) animateTargets(0L)
+                if (param.args.getOrNull(0) == true && !handlingUnlock) animateTargets(0L)
             }
     }
 
@@ -97,6 +105,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .runBefore { param ->
                 if (!enabled || param.args.getOrNull(0) == true) return@runBefore
                 param.result = null
+                handlingUnlock = true
                 mainHandler.postAtFrontOfQueue { prepareTargets() }
             }
 
@@ -104,12 +113,14 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .hookMethod("playUnlockAnimation")
             .suppressError()
             .runBefore { param ->
-                if (!prepared) return@runBefore
+                if (!handlingUnlock) return@runBefore
                 param.result = null
+                handlingUnlock = false
                 val unlocked = param.args.getOrNull(0) != false
+                val duration = param.args.getOrNull(1) as? Long ?: DEFAULT_DURATION_MS
                 val startDelay = param.args.getOrNull(2) as? Long ?: 0L
                 mainHandler.postAtFrontOfQueue {
-                    if (unlocked) animateTargets(startDelay) else restoreTargets()
+                    if (unlocked) animateTargets(startDelay, duration) else restoreTargets()
                 }
             }
 
@@ -117,7 +128,12 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .hookMethod("setUnlockAmount")
             .suppressError()
             .runBefore { param ->
-                if (prepared) param.result = null
+                if (!handlingUnlock) return@runBefore
+                param.result = null
+                if ((param.args.getOrNull(0) as? Float ?: 0f) >= 1f) {
+                    handlingUnlock = false
+                    mainHandler.postAtFrontOfQueue { animateTargets(0L) }
+                }
             }
     }
 
@@ -130,64 +146,84 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         if (collected.isEmpty()) return
 
         collected.forEach { target ->
-            target.view.apply {
-                translationX = target.originX + target.offsetX
-                translationY = target.originY + target.offsetY
-                scaleX = target.originScaleX * target.startScale
-                scaleY = target.originScaleY * target.startScale
-                alpha = 0f
-            }
+            target.update(0f, 0f)
+            target.view.unclipAncestors()
         }
         targets = collected
         prepared = true
     }
 
-    private fun animateTargets(startDelay: Long) {
+    private fun animateTargets(startDelay: Long, duration: Long = DEFAULT_DURATION_MS) {
         if (!prepared) return
         prepared = false
         val running = targets
         if (running.isEmpty()) return
 
-        val duration = (ANIM_DURATION_MS / speedMultiplier).toLong()
-        runningAnimations = running.size
-        running.forEach { target ->
-            target.view.animate()
-                .translationX(target.originX)
-                .translationY(target.originY)
-                .scaleX(target.originScaleX)
-                .scaleY(target.originScaleY)
-                .alpha(target.originAlpha)
-                .setDuration(duration)
-                .setStartDelay(startDelay + target.delayMs)
-                .setInterpolator(interpolator)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        target.view.animate().setListener(null)
-                        onTargetFinished(target)
-                    }
-                })
-                .start()
+        val total = duration.coerceAtLeast(MIN_DURATION_MS) + startDelay
+        val startFraction = startDelay.toFloat() / total
+        val itemStarts = running.map { startFraction + (1f - startFraction) * it.stagger }
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = (total / speedMultiplier).toLong()
+            interpolator = null
+            addUpdateListener { animation ->
+                val fraction = animation.animatedFraction
+                running.forEachIndexed { index, target ->
+                    val itemStart = itemStarts[index]
+                    val alphaEnd = itemStart + (1f - itemStart) * ALPHA_DURATION_FRACTION
+                    target.update(
+                        iconInterpolator.getInterpolation(fraction.clampTo(itemStart, 1f)),
+                        fraction.clampTo(itemStart, alphaEnd)
+                    )
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    animator = null
+                    restoreTargets()
+                    BlurPanel.refreshAllSoon()
+                }
+            })
+            start()
         }
     }
 
-    private fun onTargetFinished(target: AnimTarget) {
-        target.reset()
-        runningAnimations--
-        if (runningAnimations == 0) {
-            targets = emptyList()
-            BlurPanel.refreshAllSoon()
-        }
+    private fun Float.clampTo(low: Float, high: Float): Float = when {
+        this <= low -> 0f
+        this >= high || high <= low -> 1f
+        else -> (this - low) / (high - low)
     }
 
     private fun restoreTargets() {
         val current = targets
         prepared = false
         targets = emptyList()
-        runningAnimations = 0
-        current.forEach { target ->
-            target.view.animate().setListener(null).cancel()
-            target.reset()
+        animator?.let {
+            animator = null
+            it.removeAllListeners()
+            it.cancel()
         }
+        current.forEach { it.reset() }
+        restoreClipping()
+    }
+
+    private fun View.unclipAncestors() {
+        var parent = parent as? ViewGroup
+        while (parent != null) {
+            if (parent !in unclipped) {
+                unclipped[parent] = parent.clipChildren to parent.clipToPadding
+                parent.clipChildren = false
+                parent.clipToPadding = false
+            }
+            parent = parent.parent as? ViewGroup
+        }
+    }
+
+    private fun restoreClipping() {
+        unclipped.forEach { (group, clip) ->
+            group.clipChildren = clip.first
+            group.clipToPadding = clip.second
+        }
+        unclipped.clear()
     }
 
     private fun Activity.isOnHomeScreen(): Boolean {
@@ -197,43 +233,58 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     }
 
     private fun collectTargets(launcher: Activity): List<AnimTarget> {
-        val workspace = launcher.getFieldSilently("mWorkspace") as? ViewGroup
+        val workspace = launcher.getFieldSilently("mWorkspace") as? ViewGroup ?: return emptyList()
         val hotseat = launcher.getFieldSilently("mHotseat") as? ViewGroup
+        val pages = workspace.visiblePages()
+        if (pages.isEmpty()) return emptyList()
+
+        val views = mutableListOf<View>()
+        pages.forEach { page -> (page.cellContainer() ?: page).let { views += it.visibleChildren() } }
+        if (hotseat != null && hotseat.visibility == View.VISIBLE) {
+            hotseat.cellContainer()?.let { views += it.visibleChildren() }
+            (hotseat.getFieldSilently("mQsb") as? View)?.takeIf { it.visibility == View.VISIBLE }?.let { views += it }
+        }
+
+        val location = IntArray(2)
+        var pivotX = 0f
+        var pivotY = 0f
+        pages.forEach { page ->
+            val container = page.cellContainer() ?: page
+            container.getLocationInWindow(location)
+            pivotX += location[0] + container.width / 2f
+            pivotY += location[1] + container.height / 2f
+        }
+        pivotX /= pages.size
+        pivotY /= pages.size
+
+        val placed = views.distinct().filter { it.width > 0 && it.height > 0 }.map { view ->
+            view.getLocationInWindow(location)
+            Triple(view, location[0] + view.pivotX - pivotX, location[1] + view.pivotY - pivotY)
+        }
+        if (placed.isEmpty()) return emptyList()
+
+        val rowTolerance = placed.minOf { it.first.height } / 2f
+        val rowStarts = mutableListOf<Float>()
+        placed.map { it.third }.sorted().forEach { y ->
+            if (rowStarts.isEmpty() || y - rowStarts.last() > rowTolerance) rowStarts += y
+        }
+        val rowStep = if (rowStarts.size > 1) minOf(ROW_STAGGER, MAX_ROW_SPAN / (rowStarts.size - 1)) else 0f
+        val maxDx = placed.maxOf { abs(it.second) }.coerceAtLeast(1f)
+
         val intensity = intensityMultiplier
-        val maxOffset = (mContext.toPx(120) * intensity).coerceAtLeast(mContext.toPx(24).toFloat())
-        val maxStagger = MAX_STAGGER_MS / speedMultiplier
-        val pageScale = (1f - 0.18f * intensity).coerceIn(0.55f, 0.96f)
-        val dockScale = (1f - 0.12f * intensity).coerceIn(0.65f, 0.96f)
-        val lift = mContext.toPx(20) * intensity
-        val result = mutableListOf<AnimTarget>()
-
-        workspace?.visiblePages()?.forEach { page ->
-            val container = page.getFieldSilently("mShortcutsAndWidgets") as? ViewGroup ?: page
-            if (container.width <= 0 || container.height <= 0) return@forEach
-            val centerX = container.width / 2f
-            val centerY = container.height / 2f
-            val maxDistance = hypot(centerX, centerY).coerceAtLeast(1f)
-            container.visibleChildren().forEach { child ->
-                val dx = child.left + child.width / 2f - centerX
-                val dy = child.top + child.height / 2f - centerY
-                val delay = (hypot(dx, dy) / maxDistance).coerceIn(0f, 1f) * maxStagger
-                result += AnimTarget(
-                    child,
-                    (dx * 0.35f * intensity).coerceIn(-maxOffset, maxOffset),
-                    (dy * 0.35f * intensity + lift).coerceIn(-maxOffset, maxOffset),
-                    pageScale,
-                    delay.toLong()
-                )
-            }
+        val startScale = 1f + SCALE_GAIN * intensity
+        val horizontalPush = workspace.width * HORIZONTAL_PUSH_RATIO
+        return placed.map { (view, dx, dy) ->
+            val row = rowStarts.indexOfLast { dy >= it - rowTolerance }.coerceAtLeast(0)
+            val edge = abs(dx) / maxDx
+            val offsetX = (dx * HORIZONTAL_FACTOR + sign(dx) * horizontalPush * edge) * intensity
+            val offsetY = dy * TRANSLATION_FACTOR * intensity
+            AnimTarget(view, edge * EDGE_STAGGER_SPAN + row * rowStep, offsetX, offsetY, startScale)
         }
-
-        val dock = hotseat?.getFieldSilently("mShortcutsAndWidgets") as? ViewGroup ?: hotseat
-        dock?.visibleChildren()?.forEach { child ->
-            result += AnimTarget(child, 0f, mContext.toPx(40) * intensity, dockScale, (DOCK_DELAY_MS / speedMultiplier).toLong())
-        }
-
-        return result
     }
+
+    private fun ViewGroup.visibleChildren(): List<View> =
+        (0 until childCount).mapNotNull { getChildAt(it) }.filter { it.visibility == View.VISIBLE }
 
     private fun ViewGroup.visiblePages(): List<ViewGroup> {
         val current = callMethodSilently("getCurrentPage") as? Int ?: return emptyList()
@@ -241,21 +292,30 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         return (current until current + panels).mapNotNull { callMethodSilently("getPageAt", it) as? ViewGroup }
     }
 
-    private fun ViewGroup.visibleChildren(): List<View> =
-        (0 until childCount).mapNotNull { getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+    private fun ViewGroup.cellContainer(): ViewGroup? = getFieldSilently("mShortcutsAndWidgets") as? ViewGroup
 
     private class AnimTarget(
         val view: View,
+        val stagger: Float,
         val offsetX: Float,
         val offsetY: Float,
-        val startScale: Float,
-        val delayMs: Long
+        val startScale: Float
     ) {
         val originX = view.translationX
         val originY = view.translationY
         val originScaleX = view.scaleX
         val originScaleY = view.scaleY
         val originAlpha = view.alpha
+
+        fun update(progress: Float, alphaProgress: Float) {
+            val remaining = 1f - progress
+            val scale = startScale + (1f - startScale) * progress
+            view.translationX = originX + offsetX * remaining
+            view.translationY = originY + offsetY * remaining
+            view.scaleX = originScaleX * scale
+            view.scaleY = originScaleY * scale
+            view.alpha = originAlpha * alphaProgress
+        }
 
         fun reset() {
             view.translationX = originX
@@ -267,8 +327,15 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     }
 
     companion object {
-        private const val ANIM_DURATION_MS = 420f
-        private const val MAX_STAGGER_MS = 90f
-        private const val DOCK_DELAY_MS = 40f
+        private const val DEFAULT_DURATION_MS = 633L
+        private const val ALPHA_DURATION_FRACTION = 0.25f
+        private const val SCALE_GAIN = 0.6f
+        private const val TRANSLATION_FACTOR = 0.6f
+        private const val HORIZONTAL_FACTOR = 1.2f
+        private const val HORIZONTAL_PUSH_RATIO = 0.3f
+        private const val EDGE_STAGGER_SPAN = 0.45f
+        private const val MIN_DURATION_MS = 900L
+        private const val ROW_STAGGER = 0.05f
+        private const val MAX_ROW_SPAN = 0.25f
     }
 }
