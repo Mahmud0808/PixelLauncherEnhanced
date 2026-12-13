@@ -21,38 +21,44 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 <details>
 <summary>Home screen</summary>
 
-| Feature                     | Pixel Launcher | Launcher3 Launcher |
-|-----------------------------|:--------------:|:------------------:|
-| Homescreen columns and rows |       ✅        |         ✅          |
-| Icon labels on desktop      |       ✅        |         ✅          |
-| Page transitions            |       ✅        |         ✅          |
-| Endless page scrolling      |       ✅        |         ✅          |
-| Hide At A Glance            |       ✅        |         ✅          |
-| At A Glance frosted and liquid glass |       ✅        |         🚫          |
-| Lock layout                 |       ✅        |         ✅          |
-| Wallpaper zooming           |       ✅        |         ✅          |
-| Hide statusbar              |       ✅        |         ✅          |
-| Hide top shadow             |       ✅        |         ✅          |
-| Dark statusbar icon         |       ✅        |         ✅          |
-| Hide page indicator         |       ✅        |         ✅          |
-| Dark page indicator         |       ✅        |         ✅          |
+| Feature                                    | Pixel Launcher | Launcher3 Launcher |
+|--------------------------------------------|:--------------:|:------------------:|
+| Homescreen columns and rows                |       ✅        |         ✅          |
+| Icon labels on desktop                     |       ✅        |         ✅          |
+| Page transitions                           |       ✅        |         ✅          |
+| Endless page scrolling                     |       ✅        |         ✅          |
+| Hide At A Glance                           |       ✅        |         ✅          |
+| At A Glance frosted and liquid glass       |       ✅        |         🚫          |
+| App menu frosted and liquid glass          |       ✅        |         ✅          |
+| Home options menu frosted and liquid glass |       ✅        |         ✅          |
+| Lock layout                                |       ✅        |         ✅          |
+| Toggle layout lock from homescreen popup   |       ✅        |         ✅          |
+| Wallpaper zooming                          |       ✅        |         ✅          |
+| Unlock animation                           |       ✅        |         ✅          |
+| Hide statusbar                             |       ✅        |         ✅          |
+| Hide top shadow                            |       ✅        |         ✅          |
+| Dark statusbar icon                        |       ✅        |         ✅          |
+| Hide page indicator                        |       ✅        |         ✅          |
+| Dark page indicator                        |       ✅        |         ✅          |
 
 </details>
 
 <details>
 <summary>Dock</summary>
 
-| Feature                             | Pixel Launcher | Launcher3 Launcher |
-|-------------------------------------|:--------------:|:------------------:|
-| Disable dock                        |       ✅        |         ✅          |
-| Hide desktop search bar             |       ✅        |         ✅          |
-| Search bar above dock icons         |       ✅        |         ✅          |
-| Dock frosted and liquid glass       |       ✅        |         ✅          |
-| Dock tint color                     |       ✅        |         ✅          |
-| Floating or attached dock           |       ✅        |         ✅          |
-| Dock margin, padding and corner     |       ✅        |         ✅          |
-| Dock top and bottom spacing         |       ✅        |         ✅          |
-| Search bar frosted and liquid glass |       ✅        |         🚫          |
+| Feature                              | Pixel Launcher | Launcher3 Launcher |
+|--------------------------------------|:--------------:|:------------------:|
+| Disable dock                         |       ✅        |         ✅          |
+| Hide desktop search bar              |       ✅        |         ✅          |
+| Search bar above dock icons          |       ✅        |         ✅          |
+| Search pill above dock               |       ✅        |         ✅          |
+| Search pill frosted and liquid glass |       ✅        |         ✅          |
+| Dock frosted and liquid glass        |       ✅        |         ✅          |
+| Dock tint color                      |       ✅        |         ✅          |
+| Floating or attached dock            |       ✅        |         ✅          |
+| Dock margin, padding and corner      |       ✅        |         ✅          |
+| Dock top and bottom spacing          |       ✅        |         ✅          |
+| Search bar frosted and liquid glass  |       ✅        |         🚫          |
 
 </details>
 
@@ -64,6 +70,7 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | Folder columns and rows         |       ✅        |         ✅          |
 | Tap folder to open first app    |       ✅        |         ✅          |
 | Folder cover mode               |       ✅        |         ✅          |
+| Resizable folders               |       ✅        |         ✅          |
 | Folder frosted and liquid glass |       ✅        |         ✅          |
 | Folder background tint          |       ✅        |         ✅          |
 
@@ -102,36 +109,42 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | App drawer tabs                          |       ✅        |         ✅          |
 | Tabs at the bottom                       |       ✅        |         ✅          |
 | Edit apps in built-in tabs               |       ✅        |         ✅          |
+| App drawer folders                       |       ✅        |         ✅          |
+| Smart app grouping                       |       ✅        |         ✅          |
 | Disable app drawer                       |       ✅        |         ✅          |
+| Swipe up action without app drawer       |       ✅        |         ✅          |
+| Icon arrangement and auto fill           |       ✅        |         ✅          |
 
 </details>
 
 <details>
 <summary>Icons</summary>
 
-| Feature                        | Pixel Launcher | Launcher3 Launcher |
-|--------------------------------|:--------------:|:------------------:|
-| Icon packs with fallback order |       ✅        |         ✅          |
-| Themed icon packs              |       ✅        |         ✅          |
-| Per-app icons                  |       ✅        |         ✅          |
-| Per-app themed icons           |       ✅        |         ✅          |
-| Separate home screen icons     |       ✅        |         ✅          |
-| Rename apps and shortcuts      |       ✅        |         ✅          |
-| Home screen shortcut icons     |       ✅        |         ✅          |
-| Custom icon shape              |       ✅        |         ✅          |
-| Icon size                      |       ✅        |         ✅          |
-| Text size                      |       ✅        |         ✅          |
-| Remove shortcut icon badge     |       ✅        |         ✅          |
-| Themed icons                   |       ✅        |         ✅          |
-| Themed icons in app drawer     |       ✅        |         ✅          |
-| Force themed icons             |       ✅        |         ✅          |
-| Frosted and liquid glass icons |       ✅        |         ✅          |
-| Custom themed icon color       |       ✅        |         ✅          |
-| Notification dot count         |       ✅        |         ✅          |
-| Hide notification dots per app |       ✅        |         ✅          |
-| Edit app in app popup          |       ✅        |         ✅          |
-| Kill app in app popup          |       ✅        |         ✅          |
-| Uninstall in app popup         |       ✅        |         ✅          |
+| Feature                             | Pixel Launcher | Launcher3 Launcher |
+|-------------------------------------|:--------------:|:------------------:|
+| Icon packs with fallback order      |       ✅        |         ✅          |
+| Themed icon packs                   |       ✅        |         ✅          |
+| Per-app icons                       |       ✅        |         ✅          |
+| Per-app themed icons                |       ✅        |         ✅          |
+| Separate home screen icons          |       ✅        |         ✅          |
+| Rename apps and shortcuts           |       ✅        |         ✅          |
+| Home screen shortcut icons          |       ✅        |         ✅          |
+| Refresh icons on theme change       |       ✅        |         ✅          |
+| Custom icon shape                   |       ✅        |         ✅          |
+| Icon size                           |       ✅        |         ✅          |
+| Text size                           |       ✅        |         ✅          |
+| Remove shortcut icon badge          |       ✅        |         ✅          |
+| Themed icons                        |       ✅        |         ✅          |
+| Themed icons in app drawer          |       ✅        |         ✅          |
+| Force themed icons                  |       ✅        |         ✅          |
+| Frosted and liquid glass icons      |       ✅        |         ✅          |
+| Custom themed icon color            |       ✅        |         ✅          |
+| Notification dot count              |       ✅        |         ✅          |
+| Sender picture in notification dots |       ✅        |         ✅          |
+| Hide notification dots per app      |       ✅        |         ✅          |
+| Edit app in app popup               |       ✅        |         ✅          |
+| Kill app in app popup               |       ✅        |         ✅          |
+| Uninstall in app popup              |       ✅        |         ✅          |
 
 </details>
 
@@ -145,25 +158,29 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | Icon swipe up and down actions |       ✅        |         ✅          |
 | Hide gesture indicator         |       ✅        |         ✅          |
 | Hide navigation bar space      |       ✅        |         ✅          |
+| Keep gesture indicator fixed   |       ✅        |         ✅          |
 
 </details>
 
 <details>
 <summary>Recents</summary>
 
-| Feature                    | Pixel Launcher | Launcher3 Launcher |
-|----------------------------|:--------------:|:------------------:|
-| Disable recents live tile  |       ✅        |         ✅          |
-| Kill app in recents        |       ✅        |         ✅          |
-| Uninstall in recents       |       ✅        |         ✅          |
-| Lock apps in recents       |       ✅        |         ✅          |
-| Freeform mode gesture      |       ✅        |         ✅          |
-| Clear all button           |       ✅        |         ✅          |
-| Fixed button width         |       ✅        |         ✅          |
-| Remove screenshot button   |       ✅        |         ✅          |
-| Disable selection          |       ✅        |         🚫          |
-| Memory info in recents     |       ✅        |         ✅          |
-| Recents background opacity |       ✅        |         ✅          |
+| Feature                     | Pixel Launcher | Launcher3 Launcher |
+|-----------------------------|:--------------:|:------------------:|
+| Recents styles              |       ✅        |         ✅          |
+| Clear all button            |       ✅        |         ✅          |
+| Fixed button width          |       ✅        |         ✅          |
+| Remove screenshot button    |       ✅        |         ✅          |
+| Disable selection           |       ✅        |         🚫          |
+| Memory info in recents      |       ✅        |         ✅          |
+| Include ZRAM in memory info |       ✅        |         ✅          |
+| Memory info background      |       ✅        |         ✅          |
+| Recents background opacity  |       ✅        |         ✅          |
+| Kill app in recents         |       ✅        |         ✅          |
+| Uninstall in recents        |       ✅        |         ✅          |
+| Lock apps in recents        |       ✅        |         ✅          |
+| Disable recents live tile   |       ✅        |         ✅          |
+| Freeform mode gesture       |       ✅        |         ✅          |
 
 </details>
 
@@ -187,9 +204,13 @@ Pixel Launcher Enhanced is an Xposed module designed to unlock a variety of exci
 | Feature                                  | Pixel Launcher | Launcher3 Launcher |
 |------------------------------------------|:--------------:|:------------------:|
 | Prevent wallpaper dimming caused restart |       ✅        |         ✅          |
+| Prioritize performance                   |       ✅        |         ✅          |
+| Solid backgrounds in battery saver       |       ✅        |         ✅          |
+| Disable app launch blur                  |       ✅        |         ✅          |
 | Developer options                        |       ✅        |         🚫          |
 | Show entry in launcher settings          |       ✅        |         ✅          |
 | Show entry in homescreen popup           |       ✅        |         ✅          |
+| Debug report                             |       ✅        |         ✅          |
 
 </details>
 
