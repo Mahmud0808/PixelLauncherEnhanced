@@ -15,6 +15,8 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadModel
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
@@ -372,6 +374,8 @@ class GridOptions(context: Context) : ModPack(context) {
 
         val cellWidth = getFieldSilently(fields.cellWidth) as? Int ?: return
         val cellHeight = getFieldSilently(fields.cellHeight) as? Int ?: return
+        val fitted = getExtraFieldSilently(FOLDER_FIT) as? Point
+        if (fitted != null && fitted.x == cellWidth && fitted.y == cellHeight) return
         val border = getFieldSilently(fields.borderSpace)
         val borderX = (border as? Point)?.x ?: border as? Int ?: 0
         val borderY = (border as? Point)?.y ?: border as? Int ?: 0
@@ -401,6 +405,7 @@ class GridOptions(context: Context) : ModPack(context) {
 
         setFieldSilently(fields.cellWidth, scaled(cellWidth))
         setFieldSilently(fields.cellHeight, scaled(cellHeight))
+        setExtraField(FOLDER_FIT, Point(scaled(cellWidth), scaled(cellHeight)))
         listOf(fields.iconSize, fields.textSize, fields.drawablePadding).forEach { field ->
             (getFieldSilently(field) as? Int)?.let { setFieldSilently(field, scaled(it)) }
         }
@@ -439,6 +444,7 @@ class GridOptions(context: Context) : ModPack(context) {
         private const val FOLDER_PREVIEW_ITEMS = 4
         private const val FOLDER_SCREEN_MARGIN_DP = 16
         private const val FOLDER_MAX_HEIGHT_RATIO = 0.8f
+        private const val FOLDER_FIT = "pleFolderFit"
         private val FOLDER_PROFILE_FIELDS = FolderFields(
             cellWidth = "cellWidthPx",
             cellHeight = "cellHeightPx",
