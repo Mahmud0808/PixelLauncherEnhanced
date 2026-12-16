@@ -1,6 +1,7 @@
 package com.drdisagree.pixellauncherenhanced.xposed.mods
 
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.Point
 import android.os.Build
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_GRID_COLUMNS
@@ -14,6 +15,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadLauncher
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadModel
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
@@ -25,6 +27,8 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import io.github.libxposed.api.XposedInterface
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 class GridOptions(context: Context) : ModPack(context) {
@@ -219,13 +223,11 @@ class GridOptions(context: Context) : ModPack(context) {
 
         deviceProfileClass
             .hookConstructor()
+            .priority(XposedInterface.PRIORITY_HIGHEST)
             .runBefore { param ->
                 param.args.firstOrNull { invariantDeviceProfileClass?.isInstance(it) == true }?.patchFolderGrid()
             }
-            .runAfter { param ->
-                param.thisObject.fitFolderToScreen(LEGACY_FOLDER_FIELDS)
-                param.thisObject.getAnyFieldSilently("mFolderProfile", "folderProfile")?.fitFolderToScreen(FOLDER_PROFILE_FIELDS)
-            }
+            .runAfter { param -> param.thisObject.fitFolders() }
 
         findClass("com.android.launcher3.folder.FolderGridOrganizer", suppressError = true)
             .hookMethod("setContentSize")
@@ -272,17 +274,12 @@ class GridOptions(context: Context) : ModPack(context) {
                 param.args[0] = previewCell(index, columns)
             }
 
-        findClass("com.android.launcher3.deviceprofile.FolderProfile", suppressError = true)
-            .hookConstructor()
-            .suppressError()
-            .runAfter { param -> param.thisObject.fitFolderToScreen(FOLDER_PROFILE_FIELDS) }
-
         deviceProfileClass
-            .hookMethod("updateFolderCellSize", "updateAvailableFolderCellDimensions")
+            .hookMethod("updateAvailableFolderCellDimensions")
             .suppressError()
             .runAfter { param ->
-                param.thisObject.fitFolderToScreen(LEGACY_FOLDER_FIELDS)
-                param.result?.fitFolderToScreen(FOLDER_PROFILE_FIELDS)
+                param.thisObject.fitFolderToScreen(LEGACY_FOLDER_FIELDS, param.thisObject)
+                param.result?.fitFolderToScreen(FOLDER_PROFILE_FIELDS, param.thisObject)
             }
 
         findClass("com.android.launcher3.responsive.CalculatedResponsiveSpec", suppressError = true)
@@ -369,13 +366,29 @@ class GridOptions(context: Context) : ModPack(context) {
         }
     }
 
-    private fun Any.fitFolderToScreen(fields: FolderFields) {
+    private fun Any.fitFolders() {
+        fitFolderToScreen(LEGACY_FOLDER_FIELDS, this)
+        getAnyFieldSilently("mFolderProfile", "folderProfile")?.fitFolderToScreen(FOLDER_PROFILE_FIELDS, this)
+    }
+
+    private fun Any.fitFolderToScreen(fields: FolderFields, deviceProfile: Any) {
         if (folderGridColumns == 0 && folderGridRows == 0) return
 
         val cellWidth = getFieldSilently(fields.cellWidth) as? Int ?: return
         val cellHeight = getFieldSilently(fields.cellHeight) as? Int ?: return
         val fitted = getExtraFieldSilently(FOLDER_FIT) as? Point
-        if (fitted != null && fitted.x == cellWidth && fitted.y == cellHeight) return
+        if (fitted != null && fitted.x == cellWidth && fitted.y == cellHeight) {
+            matchHomeIconSize(fields, deviceProfile)
+            return
+        }
+        val columns = (getFieldSilently("numColumns") as? Int)?.takeIf { it > 0 } ?: folderGridColumns
+        val rows = (getFieldSilently("numRows") as? Int)?.takeIf { it > 0 } ?: folderGridRows
+        val workspace = deviceProfile.getAnyFieldSilently("mWorkspaceProfile", "workspaceProfile") ?: deviceProfile
+        val properties = deviceProfile.getAnyFieldSilently("mDeviceProperties", "deviceProperties") ?: deviceProfile
+        val profileWidth = properties.getFieldSilently("availableWidthPx") as? Int
+        val profileHeight = properties.getFieldSilently("availableHeightPx") as? Int
+        val stockFit = profileWidth != null && profileHeight != null
+
         val border = getFieldSilently(fields.borderSpace)
         val borderX = (border as? Point)?.x ?: border as? Int ?: 0
         val borderY = (border as? Point)?.y ?: border as? Int ?: 0
@@ -383,36 +396,101 @@ class GridOptions(context: Context) : ModPack(context) {
         val paddingTop = getFieldSilently(fields.paddingTop) as? Int ?: 0
         val footer = getFieldSilently(fields.footer) as? Int ?: 0
 
-        val columns = (getFieldSilently("numColumns") as? Int)?.takeIf { it > 0 } ?: folderGridColumns
-        val rows = (getFieldSilently("numRows") as? Int)?.takeIf { it > 0 } ?: folderGridRows
-        val metrics = mContext.resources.displayMetrics
-        val margin = FOLDER_SCREEN_MARGIN_DP * metrics.density
+        val availableWidth: Float
+        val availableHeight: Float
+        if (profileWidth != null && profileHeight != null) {
+            val workspacePadding = workspace.callMethodSilently("getTotalWorkspacePadding") as? Point ?: Point()
+            availableWidth = (profileWidth - workspacePadding.x).toFloat()
+            availableHeight = (profileHeight - workspacePadding.y).toFloat()
+        } else {
+            val metrics = mContext.resources.displayMetrics
+            availableWidth = metrics.widthPixels - FOLDER_SCREEN_MARGIN_DP * metrics.density * 2
+            availableHeight = metrics.heightPixels * FOLDER_MAX_HEIGHT_RATIO
+        }
 
         var scale = 1f
         if (columns > 0) {
             val required = columns * cellWidth + (columns - 1) * borderX + paddingSide * 2
-            val available = metrics.widthPixels - margin * 2
-            if (required > available) scale = minOf(scale, available / required)
+            if (required > availableWidth) scale = minOf(scale, availableWidth / required)
         }
         if (rows > 0) {
             val required = rows * cellHeight + (rows - 1) * borderY + paddingTop + footer
-            val available = metrics.heightPixels * FOLDER_MAX_HEIGHT_RATIO
-            if (required > available) scale = minOf(scale, available / required)
+            if (required > availableHeight) scale = minOf(scale, availableHeight / required)
         }
-        if (scale >= 1f) return
+        if (scale < 1f && scale > 0f) {
+            fun scaled(value: Int) = (value * scale).roundToInt()
 
-        fun scaled(value: Int) = (value * scale).roundToInt()
+            setFieldSilently(fields.cellWidth, scaled(cellWidth))
+            setFieldSilently(fields.cellHeight, scaled(cellHeight))
+            val spacing = if (stockFit) listOf(fields.paddingSide, fields.paddingTop, fields.footer) else emptyList()
+            (listOf(fields.iconSize, fields.textSize, fields.drawablePadding) + spacing).forEach { field ->
+                (getFieldSilently(field) as? Int)?.let { setFieldSilently(field, scaled(it)) }
+            }
+            when (border) {
+                is Point -> setFieldSilently(fields.borderSpace, Point(scaled(border.x), scaled(border.y)))
+                is Int -> setFieldSilently(fields.borderSpace, scaled(border))
+            }
+        }
 
-        setFieldSilently(fields.cellWidth, scaled(cellWidth))
-        setFieldSilently(fields.cellHeight, scaled(cellHeight))
-        setExtraField(FOLDER_FIT, Point(scaled(cellWidth), scaled(cellHeight)))
-        listOf(fields.iconSize, fields.textSize, fields.drawablePadding).forEach { field ->
-            (getFieldSilently(field) as? Int)?.let { setFieldSilently(field, scaled(it)) }
+        if (stockFit) growToHomeIcon(fields, workspace, columns, rows, availableWidth, availableHeight)
+        matchHomeIconSize(fields, deviceProfile)
+        setExtraField(
+            FOLDER_FIT,
+            Point(getFieldSilently(fields.cellWidth) as? Int ?: 0, getFieldSilently(fields.cellHeight) as? Int ?: 0)
+        )
+    }
+
+    private fun Any.matchHomeIconSize(fields: FolderFields, deviceProfile: Any) {
+        val workspace = deviceProfile.getAnyFieldSilently("mWorkspaceProfile", "workspaceProfile") ?: deviceProfile
+        val homeIconSize = workspace.getFieldSilently("iconSizePx") as? Int ?: return
+        val cellWidth = getFieldSilently(fields.cellWidth) as? Int ?: return
+        val cellHeight = getFieldSilently(fields.cellHeight) as? Int ?: return
+        val iconSize = minOf(homeIconSize, cellWidth, cellHeight - labelSpace(fields))
+        if (iconSize > 0) setFieldSilently(fields.iconSize, iconSize)
+    }
+
+    private fun Any.growToHomeIcon(
+        fields: FolderFields,
+        workspace: Any,
+        columns: Int,
+        rows: Int,
+        availableWidth: Float,
+        availableHeight: Float
+    ) {
+        val homeIconSize = workspace.getFieldSilently("iconSizePx") as? Int ?: return
+        val cellWidth = getFieldSilently(fields.cellWidth) as? Int ?: return
+        val cellHeight = getFieldSilently(fields.cellHeight) as? Int ?: return
+        val border = getFieldSilently(fields.borderSpace)
+        val borderX = (border as? Point)?.x ?: border as? Int ?: 0
+        val borderY = (border as? Point)?.y ?: border as? Int ?: 0
+        val paddingSide = getFieldSilently(fields.paddingSide) as? Int ?: 0
+        val paddingTop = getFieldSilently(fields.paddingTop) as? Int ?: 0
+        val footer = getFieldSilently(fields.footer) as? Int ?: 0
+
+        val fitWidth = if (columns > 0) {
+            ((availableWidth - paddingSide * 2 - (columns - 1) * borderX) / columns).toInt()
+        } else {
+            cellWidth
         }
-        when (border) {
-            is Point -> setFieldSilently(fields.borderSpace, Point(scaled(border.x), scaled(border.y)))
-            is Int -> setFieldSilently(fields.borderSpace, scaled(border))
+        val fitHeight = if (rows > 0) {
+            ((availableHeight - paddingTop - footer - (rows - 1) * borderY) / rows).toInt()
+        } else {
+            cellHeight
         }
+
+        val labelSpace = labelSpace(fields)
+        val height = maxOf(cellHeight, minOf(homeIconSize + labelSpace, fitHeight))
+        val width = maxOf(cellWidth, minOf(homeIconSize, height - labelSpace, fitWidth))
+        if (width != cellWidth) setFieldSilently(fields.cellWidth, width)
+        if (height != cellHeight) setFieldSilently(fields.cellHeight, height)
+    }
+
+    private fun Any.labelSpace(fields: FolderFields): Int {
+        val textSize = getFieldSilently(fields.textSize) as? Int ?: 0
+        val drawablePadding = getFieldSilently(fields.drawablePadding) as? Int ?: 0
+        if (textSize <= 0) return drawablePadding
+        val metrics = Paint().apply { this.textSize = textSize.toFloat() }.fontMetrics
+        return drawablePadding + ceil(metrics.bottom - metrics.top).toInt()
     }
 
     private fun previewCell(index: Int, columns: Int): Int {
