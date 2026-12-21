@@ -467,6 +467,15 @@ class BlurPanels(context: Context) : ModPack(context) {
             .suppressError()
             .runAfter { param -> (param.thisObject as? View)?.installSearchPanel() }
 
+        findClass("com.android.launcher3.qsb.QsbLayout", suppressError = true)
+            .hookMethod("setUpBackground")
+            .suppressError()
+            .runAfter { param ->
+                val inner = param.thisObject.getFieldSilently("inner") as? View ?: return@runAfter
+                (param.thisObject.callMethodSilently("getCornerRadius") as? Float)?.let { inner.setExtraField(SEARCH_CORNER, it) }
+                inner.installSearchPanel()
+            }
+
         val qsbOuterClass = findClass("com.android.launcher3.qsb.QsbOuterDrawable", suppressError = true)
         if (qsbOuterClass != null) {
             findClass("android.view.View")
@@ -627,7 +636,8 @@ class BlurPanels(context: Context) : ModPack(context) {
 
             if (pill.bounds.isEmpty) rect.set(0f, 0f, width.toFloat(), height.toFloat()) else rect.set(pill.bounds)
             if (rect.isEmpty) return@BlurPanelDrawable
-            val corner = (pill as? GradientDrawable)?.cornerRadius?.takeIf { it > 0f }
+            val corner = ((pill as? GradientDrawable)?.cornerRadius ?: getExtraFieldSilently(SEARCH_CORNER) as? Float)
+                ?.takeIf { it > 0f }
                 ?.let { minOf(it, rect.height() / 2f) }
                 ?: (rect.height() / 2f)
 
@@ -2659,6 +2669,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         private const val AI_MODE_BUTTON = "ai_mode_button"
         private const val INNER_PILL_ALPHA = 128
         private const val PANEL_COLOR = "plePanelColor"
+        private const val SEARCH_CORNER = "pleSearchCorner"
         private const val POPUP_FROST = "plePopupFrost"
         private const val POPUP_JOIN = "plePopupJoin"
         private const val COMPOSE_GLASS = "pleComposeGlass"
