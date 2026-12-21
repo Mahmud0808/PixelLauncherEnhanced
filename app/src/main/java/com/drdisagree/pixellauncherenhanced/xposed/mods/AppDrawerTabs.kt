@@ -62,6 +62,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
     private var selectedTabId = DrawerTab.Type.ALL.key
     private var lastPersonalTabId = DrawerTab.Type.ALL.key
 
+    private var paneClass: Class<*>? = null
     private var containerRef: WeakReference<ViewGroup>? = null
     private var tabBar: TabBar? = null
     private var appsSourceRef: WeakReference<View>? = null
@@ -104,21 +105,26 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
             suppressError = true
         ) ?: return
 
+        paneClass = findClass(
+            $$"com.android.launcher3.allapps.ActivityAllAppsContainerView$LegacyAllAppsPane",
+            suppressError = true
+        )
+
         containerClass
             .hookConstructor()
             .runAfter { param -> containerRef = WeakReference(param.thisObject as ViewGroup) }
 
-        containerClass
+        (paneClass ?: containerClass)
             .hookMethod("setupHeader")
             .suppressError()
             .runBefore { param ->
-                val container = param.thisObject
-                savedUsingTabs = container.getFieldSilently("mUsingTabs") == true
-                bindingTakeover = isWorkTakeover(container)
+                val state = param.thisObject
+                savedUsingTabs = state.getFieldSilently("mUsingTabs") == true
+                bindingTakeover = isWorkTakeover(state)
 
                 if (bindingTakeover) {
                     overridingUsingTabs = true
-                    container.setField("mUsingTabs", false)
+                    state.setField("mUsingTabs", false)
                 }
             }
             .runAfter { param ->
@@ -137,7 +143,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
                 val container = param.thisObject
 
                 if (param.args.getOrNull(1) == true &&
-                    view !== container.getFieldSilently("mHeader") &&
+                    view !== container.tabsState().getFieldSilently("mHeader") &&
                     barActive &&
                     tabs.any { it.type == DrawerTab.Type.WORK && !it.hidden }
                 ) {
@@ -155,7 +161,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
 
                 if (view.javaClass.name.contains("SearchRecyclerView")) return@runAfter
 
-                if (view === container.getFieldSilently("mHeader")) {
+                if (view === container.tabsState().getFieldSilently("mHeader")) {
                     attachTabBar(container, layoutParams)
                 }
 
@@ -198,7 +204,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
             .suppressError()
             .runAfter { param ->
                 val container = param.thisObject
-                if (!isWorkTakeover(container)) return@runAfter
+                if (!isWorkTakeover(container.tabsState())) return@runAfter
 
                 val page = param.args.getOrNull(0) as? Int ?: return@runAfter
                 val selected = selectedTab()
@@ -252,11 +258,14 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
             }
     }
 
-    private fun isWorkTakeover(container: Any): Boolean {
+    private fun Any.tabsState(): Any =
+        if (paneClass != null) getFieldSilently("mPane") ?: this else this
+
+    private fun isWorkTakeover(state: Any): Boolean {
         val hasWorkProfile = if (overridingUsingTabs) {
             savedUsingTabs
         } else {
-            container.getFieldSilently("mUsingTabs") == true
+            state.getFieldSilently("mUsingTabs") == true
         }
 
         return barActive && hasWorkProfile &&
@@ -265,7 +274,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
 
     private fun hasWorkProfile(): Boolean {
         val container = containerRef?.get() ?: return false
-        return if (overridingUsingTabs) savedUsingTabs else container.getFieldSilently("mUsingTabs") == true
+        return if (overridingUsingTabs) savedUsingTabs else container.tabsState().getFieldSilently("mUsingTabs") == true
     }
 
     private fun applyLive() {
@@ -290,7 +299,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
         val container = containerRef?.get() ?: return
         if (!barActive) return
 
-        if (hasWorkProfile() && isWorkTakeover(container) != bindingTakeover) {
+        if (hasWorkProfile() && isWorkTakeover(container.tabsState()) != bindingTakeover) {
             restartLauncher(mContext)
             return
         }
@@ -351,8 +360,8 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
 
         tabBar?.setTabs(visibleTabs(), tab.id)
 
-        if (!fromPager && isWorkTakeover(container)) {
-            val pager = container.getFieldSilently("mViewPager")
+        if (!fromPager && isWorkTakeover(container.tabsState())) {
+            val pager = container.tabsState().getFieldSilently("mViewPager")
             val targetPage = if (tab.type == DrawerTab.Type.WORK) 1 else 0
             if (pager.callMethodSilently("getCurrentPage") != targetPage) {
                 pager.callMethodSilently("snapToPage", targetPage)
@@ -370,7 +379,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
     }
 
     private fun attachTabBar(container: ViewGroup, headerParams: RelativeLayout.LayoutParams) {
-        val header = container.getFieldSilently("mHeader") as? View
+        val header = container.tabsState().getFieldSilently("mHeader") as? View
         val nativeStrip = header.getFieldSilently("mTabLayout") as? ViewGroup
 
         val bar = tabBar?.takeIf { it.parent === container } ?: TabBar(container.context, nativeStrip).also { bar ->
@@ -424,7 +433,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
         appsSourceRef?.get()?.takeIf { it.parent != null }?.let { return it }
 
         val source = container.callMethodSilently("getAppsRecyclerViewContainer") as? View
-            ?: container.getFieldSilently("mViewPager") as? View
+            ?: container.tabsState().getFieldSilently("mViewPager") as? View
             ?: (container.getFieldSilently("mAH") as? List<*>)?.firstOrNull()?.getFieldSilently("mRecyclerView") as? View
         appsSourceRef = source?.let { WeakReference(it) }
         return source
@@ -466,14 +475,14 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
         if (bar.visibility != visibility) bar.visibility = visibility
 
         if (!tabsAtBottom) {
-            val header = container.getFieldSilently("mHeader") as? View
+            val header = container.tabsState().getFieldSilently("mHeader") as? View
             val translation = (header?.paddingTop ?: 0) + (header?.translationY ?: 0f)
             if (bar.translationY != translation) bar.translationY = translation
         }
     }
 
     private fun alignWithNativeTabs(container: ViewGroup, bar: TabBar) {
-        val header = container.getFieldSilently("mHeader") as? ViewGroup
+        val header = container.tabsState().getFieldSilently("mHeader") as? ViewGroup
         val nativeStrip = header.getFieldSilently("mTabLayout") as? View
         val fallback = container.context.dp(16)
 
@@ -556,7 +565,7 @@ class AppDrawerTabs(context: Context) : ModPack(context) {
     private fun Any.takeOriginalFilter(): Any? = removeExtraField(ORIGINAL_FILTER_KEY)
 
     private fun barHeight(container: ViewGroup): Int {
-        val nativeStrip = container.getFieldSilently("mHeader").getFieldSilently("mTabLayout") as? View
+        val nativeStrip = container.tabsState().getFieldSilently("mHeader").getFieldSilently("mTabLayout") as? View
         val tabHeight = nativeStrip?.layoutParams?.height?.takeIf { it > 0 }
             ?: container.context.dp(CHIP_HEIGHT_DP + 8)
         return tabHeight + container.context.dp(BAR_BOTTOM_GAP_DP)
