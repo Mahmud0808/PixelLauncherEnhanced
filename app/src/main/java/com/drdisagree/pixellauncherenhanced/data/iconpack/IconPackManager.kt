@@ -2,6 +2,13 @@ package com.drdisagree.pixellauncherenhanced.data.iconpack
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.BitmapShader
+import android.graphics.ColorFilter
+import android.graphics.Matrix
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
 import java.io.ByteArrayOutputStream
 import android.content.ComponentName
 import android.content.Context
@@ -77,7 +84,7 @@ object IconPackManager {
     private const val THEMED_ICON_INSET = 0.28f
     private const val SHORTCUT_PREFIX = "shortcut:"
     private const val LEGACY_SHORTCUT_PREFIX = "legacy:"
-    private const val SIGNATURE_VERSION = 12
+    private const val SIGNATURE_VERSION = 13
     private const val CUSTOM_ICON_KEY_PREFIX = "xposed_customicon_"
 
     const val OVERRIDE_ORIGINAL = "original"
@@ -276,7 +283,7 @@ object IconPackManager {
         val foreground = InsetDrawable(BitmapDrawable(context.resources, bitmap), inset)
 
         return if (bitmap.fillsEdges()) {
-            AdaptiveIconDrawable(ShapedImageBackground(), foreground)
+            AdaptiveIconDrawable(ShapedImageBackground(bitmap, inset), foreground)
         } else {
             PackAdaptiveIconDrawable(ColorDrawable(Color.TRANSPARENT), foreground)
         }
@@ -295,7 +302,50 @@ object IconPackManager {
         return runCatching { points.all { (x, y) -> Color.alpha(getPixel(x, y)) == 255 } }.getOrDefault(true)
     }
 
-    private class ShapedImageBackground : ColorDrawable(Color.TRANSPARENT)
+    private class ShapedImageBackground(
+        private val bitmap: Bitmap,
+        private val inset: Float
+    ) : Drawable() {
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+        private val matrix = Matrix()
+
+        override fun onBoundsChange(bounds: Rect) {
+            val image = RectF(bounds).apply {
+                inset(width() * inset, height() * inset)
+            }
+            matrix.setRectToRect(
+                RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()),
+                image,
+                Matrix.ScaleToFit.FILL
+            )
+            paint.shader.setLocalMatrix(matrix)
+        }
+
+        override fun draw(canvas: Canvas) {
+            canvas.drawRect(bounds, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.OPAQUE
+
+        override fun getConstantState(): ConstantState = State(bitmap, inset)
+
+        private class State(private val bitmap: Bitmap, private val inset: Float) : ConstantState() {
+            override fun newDrawable(): Drawable = ShapedImageBackground(bitmap, inset)
+            override fun getChangingConfigurations(): Int = 0
+        }
+    }
 
     fun signature(config: Config, themedMode: Boolean): String {
         val raw = buildString {
