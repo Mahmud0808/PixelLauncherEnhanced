@@ -145,7 +145,7 @@
     <string name="dock_search_bar_above_desc">在 Dock 栏的应用图标上方显示 Dock 搜索栏</string>
     <string name="dock_search_pill_above_title">Search pill above dock</string>
     <string name="dock_search_pill_above_desc">Show a search pill above the dock</string>
-    <string name="search_pill_label">Search</string>
+    <string name="search_pill_label">搜索</string>
     <string name="dock_top_spacing_title">Dock 顶部间距</string>
     <string name="dock_top_spacing_desc">Dock 上方的空间</string>
     <string name="dock_bottom_spacing_title">Dock 底部间距</string>
