@@ -125,7 +125,10 @@ class OpacityModifier(context: Context) : ModPack(context) {
         val overviewStateClass = findClass("com.android.launcher3.uioverrides.states.OverviewState")
         val quickSwitchStateClass =
             findClass("com.android.launcher3.uioverrides.states.QuickSwitchState")
-        val recentsStateClass = findClass("com.android.quickstep.fallback.RecentsState")
+        val recentsStateClass = findClass(
+            "com.android.quickstep.fallback.RecentsState",
+            "com.android.quickstep.recents.fallback.RecentsState"
+        )
         val hintStateClass = findClass(
             "com.android.launcher3.states.HintState",
             "com.android.launcher3.uioverrides.states.HintState"
@@ -1026,8 +1029,10 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
         private val RECENTS_SCRIM_CALLERS = listOf(
             "com.android.quickstep.fallback.FallbackRecentsStateController" to "setProperties",
+            "com.android.quickstep.recents.fallback.FallbackRecentsStateController" to "setProperties",
             "com.android.quickstep.FallbackActivityInterface" to "getOverviewScrimColorForState",
-            "com.android.quickstep.FallbackWindowInterface" to "getOverviewScrimColorForState"
+            "com.android.quickstep.FallbackWindowInterface" to "getOverviewScrimColorForState",
+            "com.android.quickstep.RecentsSurfaceInterface" to "getOverviewScrimColorForState"
         )
 
         fun folderFrost(folder: View): FolderFrost? = folder.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost

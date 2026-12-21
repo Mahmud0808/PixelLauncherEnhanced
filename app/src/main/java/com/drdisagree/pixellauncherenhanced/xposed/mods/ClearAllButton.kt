@@ -79,7 +79,10 @@ class ClearAllButton(context: Context) : ModPack(context) {
         val overviewStateClass =
             findClass("com.android.launcher3.uioverrides.states.OverviewState")
         val featureFlagsClass = findClass("com.android.launcher3.config.FeatureFlags", suppressError = true)
-        val recentsStateClass = findClass("com.android.quickstep.fallback.RecentsState")
+        val recentsStateClass = findClass(
+            "com.android.quickstep.fallback.RecentsState",
+            "com.android.quickstep.recents.fallback.RecentsState"
+        )
         val overviewActionsViewClass = findClass("com.android.quickstep.views.OverviewActionsView", "com.android.quickstep.recents.views.OverviewActionsView")
         val dismissAllTasksMethod: Method =
             Reflection.findMethodBestMatch(recentsViewClass!!, "dismissAllTasks", View::class.java)
