@@ -662,6 +662,11 @@ class LauncherSettings(context: Context) : ModPack(context) {
                             .apply { isAccessible = true }
                             .newInstance(label)
 
+                        type.name.endsWith($$"$ResourceIcon") -> type
+                            .getDeclaredConstructor(Int::class.javaPrimitiveType)
+                            .apply { isAccessible = true }
+                            .newInstance(iconResId)
+
                         type.isInterface -> Proxy.newProxyInstance(
                             type.classLoader,
                             arrayOf(type)
