@@ -110,6 +110,17 @@ class LauncherUtils(context: Context) : ModPack(context) {
                                 param.thisObject
                             )
                     }
+                    if (mModel == null || iconCacheInstance == null) {
+                        val appState = runCatching {
+                            LauncherAppStateCompanionClass.callStaticMethod("getInstance", param.thisObject)
+                        }.getOrNull() ?: return@runAfter
+                        if (mModel == null) {
+                            mModel = appState.getAnyFieldSilently("mModel", "model")
+                        }
+                        if (iconCacheInstance == null) {
+                            iconCacheInstance = appState.getAnyFieldSilently("mIconCache", "iconCache")
+                        }
+                    }
                 }
         }
     }
