@@ -217,6 +217,8 @@ class LauncherUtils(context: Context) : ModPack(context) {
         private fun captureAppState(context: Context) {
             if (mModel != null && iconCacheInstance != null) return
             val appState = runCatching {
+                LauncherAppStateClass.callStaticMethod("getInstance", context)
+            }.recoverCatching {
                 LauncherAppStateCompanionClass.callStaticMethod("getInstance", context)
             }.getOrNull() ?: return
             if (mModel == null) {
@@ -228,7 +230,7 @@ class LauncherUtils(context: Context) : ModPack(context) {
         }
 
         fun launcherModel(context: Context): Any? {
-            if (mModel == null && LauncherAppStateCompanionClass != null) captureAppState(context)
+            if (mModel == null) captureAppState(context)
             return mModel
         }
 
