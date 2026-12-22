@@ -223,7 +223,7 @@ class IconPacks(context: Context) : ModPack(context) {
         val packages = components.filterNot { IconPackManager.isShortcut(it) }.map { it.packageName }.toSet()
 
         mainHandler.post {
-            val model = launcherModelRef?.get()
+            val model = launcherModelRef?.get() ?: LauncherUtils.launcherModel(mContext)
 
             when {
                 model == null && modelCallbacksRef?.get() == null -> restartLauncher(mContext)

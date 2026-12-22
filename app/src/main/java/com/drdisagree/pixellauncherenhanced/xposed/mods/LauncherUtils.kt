@@ -110,17 +110,7 @@ class LauncherUtils(context: Context) : ModPack(context) {
                                 param.thisObject
                             )
                     }
-                    if (mModel == null || iconCacheInstance == null) {
-                        val appState = runCatching {
-                            LauncherAppStateCompanionClass.callStaticMethod("getInstance", param.thisObject)
-                        }.getOrNull() ?: return@runAfter
-                        if (mModel == null) {
-                            mModel = appState.getAnyFieldSilently("mModel", "model")
-                        }
-                        if (iconCacheInstance == null) {
-                            iconCacheInstance = appState.getAnyFieldSilently("mIconCache", "iconCache")
-                        }
-                    }
+                    captureAppState(param.thisObject as Context)
                 }
         }
     }
@@ -222,6 +212,24 @@ class LauncherUtils(context: Context) : ModPack(context) {
             } else {
                 invariantDeviceProfileInstance.callMethod("onConfigChanged")
             }
+        }
+
+        private fun captureAppState(context: Context) {
+            if (mModel != null && iconCacheInstance != null) return
+            val appState = runCatching {
+                LauncherAppStateCompanionClass.callStaticMethod("getInstance", context)
+            }.getOrNull() ?: return
+            if (mModel == null) {
+                mModel = appState.getAnyFieldSilently("mModel", "model")
+            }
+            if (iconCacheInstance == null) {
+                iconCacheInstance = appState.getAnyFieldSilently("mIconCache", "iconCache")
+            }
+        }
+
+        fun launcherModel(context: Context): Any? {
+            if (mModel == null && LauncherAppStateCompanionClass != null) captureAppState(context)
+            return mModel
         }
 
         fun reloadModel() {
