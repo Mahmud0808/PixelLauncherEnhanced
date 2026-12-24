@@ -639,17 +639,17 @@ class DrawerFolders(context: Context) : ModPack(context) {
         hideFolderDim()
         val appsView = (scrim.parent as? ViewGroup)?.findViewByName("apps_view") ?: return null
         val root = appsView.rootView
-        val target = View(appsView.context).apply { alpha = 0f }
         val drawable = ColorDrawable(Color.BLACK).apply { alpha = 0 }
+        val target = object : View(appsView.context) {
+            override fun setAlpha(alpha: Float) {
+                super.setAlpha(alpha)
+                val value = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+                if (drawable.alpha != value) drawable.alpha = value
+            }
+        }.apply { alpha = 0f }
         val previous = appsView.foreground
-        val sync = ViewTreeObserver.OnPreDrawListener {
-            val alpha = (target.alpha.coerceIn(0f, 1f) * 255).roundToInt()
-            if (drawable.alpha != alpha) drawable.alpha = alpha
-            true
-        }
         appsView.foreground = drawable
-        root.viewTreeObserver.addOnPreDrawListener(sync)
-        return FolderDim(root, appsView, previous, drawable, target, sync).also { folderDim = it }
+        return FolderDim(root, appsView, previous, drawable, target).also { folderDim = it }
     }
 
     private fun hideFolderDimWhenFaded() {
@@ -676,7 +676,6 @@ class DrawerFolders(context: Context) : ModPack(context) {
     private fun hideFolderDim() {
         val dim = folderDim ?: return
         folderDim = null
-        dim.root.viewTreeObserver.removeOnPreDrawListener(dim.sync)
         if (dim.appsView.foreground === dim.drawable) dim.appsView.foreground = dim.previous
     }
 
@@ -691,8 +690,7 @@ class DrawerFolders(context: Context) : ModPack(context) {
         val appsView: View,
         val previous: Drawable?,
         val drawable: ColorDrawable,
-        val target: View,
-        val sync: ViewTreeObserver.OnPreDrawListener
+        val target: View
     )
 
     private fun startDrawerDrag(view: View, folderInfo: Any?): Boolean {
