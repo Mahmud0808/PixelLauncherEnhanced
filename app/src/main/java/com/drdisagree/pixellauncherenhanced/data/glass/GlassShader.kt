@@ -26,10 +26,19 @@ object GlassShader {
     private const val FROSTED_SAMPLE_RADIUS = 4
     private const val FROSTED_MIN_WIDTH = 16
 
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val outlineRect = RectF()
-    private val outlinePath = Path()
-    private val outlineRadii = FloatArray(8)
+    private class Scratch {
+        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val outlineRect = RectF()
+        val outlinePath = Path()
+        val outlineRadii = FloatArray(8)
+    }
+
+    private val scratches = PerThread { Scratch() }
+    private val scratch: Scratch get() = scratches.get()
+    private val outlinePaint get() = scratch.outlinePaint
+    private val outlineRect get() = scratch.outlineRect
+    private val outlinePath get() = scratch.outlinePath
+    private val outlineRadii get() = scratch.outlineRadii
 
     const val LIQUID = """
         uniform shader image;

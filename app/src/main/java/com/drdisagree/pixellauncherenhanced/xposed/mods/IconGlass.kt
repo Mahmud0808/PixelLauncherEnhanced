@@ -38,6 +38,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
+import com.drdisagree.pixellauncherenhanced.data.glass.PerThread
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadLauncher
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
@@ -61,6 +62,28 @@ import kotlin.math.ceil
 
 class IconGlass(context: Context) : ModPack(context) {
 
+    private class Scratch {
+        val batterySaverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val glassNodes = WeakHashMap<Drawable, GlassNode>()
+        val hostNodes = WeakHashMap<View, MutableList<WeakReference<GlassNode>>>()
+        val localRect = RectF()
+        val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var scrimView: WeakReference<View>? = null
+        var scrimFrame = -1L
+        var scrimRoot: WeakReference<View>? = null
+        var scrimColor: Int? = null
+        val alphaMasks = WeakHashMap<Bitmap, Bitmap>()
+        val shapeCache = WeakHashMap<Any, ShapeParts>()
+        val delegateCache = WeakHashMap<Any, DelegateParts>()
+        val ancestry = WeakHashMap<View, Ancestry>()
+        val fullBounds = Rect()
+        val cornerCache = WeakHashMap<Path, Float>()
+        val boundsCache = WeakHashMap<Path, RectF>()
+    }
+
+    private val scratches = PerThread { Scratch() }
+    private val scratch: Scratch get() = scratches.get()
     private var enabled = false
     private var folderGlass = false
     private var liquid = false
@@ -68,24 +91,40 @@ class IconGlass(context: Context) : ModPack(context) {
     private var tintOpacity = DEFAULT_TINT
     private var iconStyle = GlassStyle.DEFAULT
     private var batterySaver = BatterySaverHelper.Config()
-    private val batterySaverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val batterySaverPaint get() = scratch.batterySaverPaint
     private val currentHost = ThreadLocal<View?>()
     private val currentDrawable = ThreadLocal<Drawable?>()
-    private val glassNodes = WeakHashMap<Drawable, GlassNode>()
-    private val hostNodes = WeakHashMap<View, MutableList<WeakReference<GlassNode>>>()
-    private val localRect = RectF()
-    private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glassNodes get() = scratch.glassNodes
+    private val hostNodes get() = scratch.hostNodes
+    private val localRect get() = scratch.localRect
+    private val tintPaint get() = scratch.tintPaint
+    private val scrimPaint get() = scratch.scrimPaint
     private val maskPaint = Paint().apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         colorFilter = ColorMatrixColorFilter(
             floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 255f, 0f)
         )
     }
-    private var scrimView: WeakReference<View>? = null
-    private var scrimFrame = -1L
-    private var scrimRoot: WeakReference<View>? = null
-    private var scrimColor: Int? = null
+    private var scrimView: WeakReference<View>?
+        get() = scratch.scrimView
+        set(value) {
+            scratch.scrimView = value
+        }
+    private var scrimFrame: Long
+        get() = scratch.scrimFrame
+        set(value) {
+            scratch.scrimFrame = value
+        }
+    private var scrimRoot: WeakReference<View>?
+        get() = scratch.scrimRoot
+        set(value) {
+            scratch.scrimRoot = value
+        }
+    private var scrimColor: Int?
+        get() = scratch.scrimColor
+        set(value) {
+            scratch.scrimColor = value
+        }
     private var drawerBlur: Float? = null
     private val folderClass: Class<*>? by lazy {
         findClass("com.android.launcher3.folder.Folder", suppressError = true)
@@ -96,16 +135,17 @@ class IconGlass(context: Context) : ModPack(context) {
     @Volatile
     private var sheetColor = 0
     private var drawerOpacity = -1
-    private val alphaMasks = WeakHashMap<Bitmap, Bitmap>()
-    private val shapeCache = WeakHashMap<Any, ShapeParts>()
+    private val alphaMasks get() = scratch.alphaMasks
+    private val shapeCache get() = scratch.shapeCache
+    @Volatile
     private var lastIconShape: ShapeParts? = null
-    private val delegateCache = WeakHashMap<Any, DelegateParts>()
-    private val ancestry = WeakHashMap<View, Ancestry>()
-    private val fullBounds = Rect()
+    private val delegateCache get() = scratch.delegateCache
+    private val ancestry get() = scratch.ancestry
+    private val fullBounds get() = scratch.fullBounds
     private val canvasNodeField: Field? by lazy { Reflection.findFieldIfExists(RecordingCanvas::class.java, "mNode") }
     private val viewNodeField: Field? by lazy { Reflection.findFieldIfExists(View::class.java, "mRenderNode") }
-    private val cornerCache = WeakHashMap<Path, Float>()
-    private val boundsCache = WeakHashMap<Path, RectF>()
+    private val cornerCache get() = scratch.cornerCache
+    private val boundsCache get() = scratch.boundsCache
     private val visibleAreaFactor: Float by lazy {
         findClass("com.android.launcher3.icons.IconNormalizer", suppressError = true)
             .getStaticFieldSilently("ICON_VISIBLE_AREA_FACTOR") as? Float ?: DEFAULT_VISIBLE_AREA

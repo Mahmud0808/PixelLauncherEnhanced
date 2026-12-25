@@ -43,6 +43,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassShader
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
+import com.drdisagree.pixellauncherenhanced.data.glass.PerThread
 import com.drdisagree.pixellauncherenhanced.xposed.core.RootProxyClient.enqueueProxyCommand
 import java.io.File
 import java.lang.ref.WeakReference
@@ -87,40 +88,82 @@ object WallpaperGlass {
     private const val BLUR_CACHE_SIZE = 10
     private const val LIQUID_BLUR_RATIO = 3f
     private const val DEPTH_LEVELS = 3
+
+    private class Scratch {
+        val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        val shadowBounds = RectF()
+        val shadowDrawPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = Color.BLACK }
+        val shadowMatrix = Matrix()
+        val shadowValues = FloatArray(9)
+        val clipPath = Path()
+        val radii = FloatArray(8)
+        val source = Rect()
+        val target = RectF()
+        val location = IntArray(2)
+        val liquidMatrix = Matrix()
+        val liquidPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val measureRegion = Region()
+        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val canvasInverse = Matrix()
+        val canvasShaderMatrix = Matrix()
+        val canvasMatrix = Matrix()
+        val viewMatrix = Matrix()
+        val shaderSource = RectF()
+        val shaderTarget = RectF()
+        val trackLocation = IntArray(2)
+        val trackBuffer = ArrayList<View>()
+        var iconLiquidShader: RuntimeShader? = null
+        var liquidShader: RuntimeShader? = null
+    }
+
+    private val scratches = PerThread { Scratch() }
+    private val scratch: Scratch get() = scratches.get()
+    private val lock = Any()
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
-    private val shadowBounds = RectF()
+    private val bitmapPaint get() = scratch.bitmapPaint
+    private val tintPaint get() = scratch.tintPaint
+    private val shadowPaint get() = scratch.shadowPaint
+    private val shadowBounds get() = scratch.shadowBounds
     private val shadowCache = LinkedHashMap<Any, Bitmap>(SHADOW_CACHE_SIZE, 0.75f, true)
-    private val shadowDrawPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = Color.BLACK }
-    private val shadowMatrix = Matrix()
-    private val shadowValues = FloatArray(9)
+    private val shadowDrawPaint get() = scratch.shadowDrawPaint
+    private val shadowMatrix get() = scratch.shadowMatrix
+    private val shadowValues get() = scratch.shadowValues
     private val shadowGenerations = WeakHashMap<Path, IntArray>()
-    private val clipPath = Path()
-    private val radii = FloatArray(8)
-    private val source = Rect()
-    private val target = RectF()
-    private val location = IntArray(2)
-    private val liquidMatrix = Matrix()
-    private val liquidPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val measureRegion = Region()
-    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val canvasInverse = Matrix()
-    private val canvasShaderMatrix = Matrix()
-    private val canvasMatrix = Matrix()
-    private val viewMatrix = Matrix()
-    private val shaderSource = RectF()
-    private val shaderTarget = RectF()
-    private var iconLiquidShader: RuntimeShader? = null
+    private val clipPath get() = scratch.clipPath
+    private val radii get() = scratch.radii
+    private val source get() = scratch.source
+    private val target get() = scratch.target
+    private val location get() = scratch.location
+    private val liquidMatrix get() = scratch.liquidMatrix
+    private val liquidPaint get() = scratch.liquidPaint
+    private val shapePaint get() = scratch.shapePaint
+    private val measureRegion get() = scratch.measureRegion
+    private val iconPaint get() = scratch.iconPaint
+    private val canvasInverse get() = scratch.canvasInverse
+    private val canvasShaderMatrix get() = scratch.canvasShaderMatrix
+    private val canvasMatrix get() = scratch.canvasMatrix
+    private val viewMatrix get() = scratch.viewMatrix
+    private val shaderSource get() = scratch.shaderSource
+    private val shaderTarget get() = scratch.shaderTarget
+    private var iconLiquidShader: RuntimeShader?
+        get() = scratch.iconLiquidShader
+        set(value) {
+            scratch.iconLiquidShader = value
+        }
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val maskCache = LinkedHashMap<Any, MaskEntry>(MASK_CACHE_SIZE, 0.75f, true)
     private val emptyMaskShader by lazy {
         BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
-    private var liquidShader: RuntimeShader? = null
+    private var liquidShader: RuntimeShader?
+        get() = scratch.liquidShader
+        set(value) {
+            scratch.liquidShader = value
+        }
 
     @Volatile
     private var smallBase: Bitmap? = null
@@ -129,11 +172,17 @@ object WallpaperGlass {
     private var sharpBase: Bitmap? = null
     private val blurCache = LinkedHashMap<Pair<Int, Int>, Bitmap>(BLUR_CACHE_SIZE, 0.75f, true)
     private val pendingBlurs = HashSet<Pair<Int, Int>>()
+
+    @Volatile
     private var loading = false
     private var lastCopyOutput: String? = null
     private var lastDecode: String? = null
     private var lastCopyPath: String? = null
+
+    @Volatile
     private var liveWallpaper = false
+
+    @Volatile
     private var wallpaperChecked = false
     private val listeners: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private val lastPositions = WeakHashMap<View, Long>()
@@ -141,59 +190,76 @@ object WallpaperGlass {
     private val lastScrims = WeakHashMap<View, Int>()
     private val rootListeners = WeakHashMap<View, MutableSet<View>>()
     private val refreshers = WeakHashMap<View, () -> Boolean>()
-    private val trackLocation = IntArray(2)
-    private val trackBuffer = ArrayList<View>()
+    private val trackLocation get() = scratch.trackLocation
+    private val trackBuffer get() = scratch.trackBuffer
     private val dirtyRoots: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private val settleRunners = WeakHashMap<View, Runnable>()
     private val settledRoots: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     var performanceMode = false
 
     private fun track(host: View) {
-        if (host in listeners || !host.isAttachedToWindow) return
+        if (synchronized(lock) { host in listeners } || !host.isAttachedToWindow) return
         val root = host.rootView ?: return
-        listeners.add(host)
         host.getLocationInWindow(trackLocation)
-        lastPositions[host] = packPosition(trackLocation)
-        lastScales[host] = host.cumulativeScale()
-        lastScrims[host] = host.cellScrim()
+        val position = packPosition(trackLocation)
+        val scale = host.cumulativeScale()
+        val scrim = host.cellScrim()
 
-        rootListeners.getOrPut(root) {
-            root.viewTreeObserver.addOnPreDrawListener { checkMoved(root) }
-            Collections.newSetFromMap(WeakHashMap())
-        }.add(host)
+        val newRoot = synchronized(lock) {
+            listeners.add(host)
+            lastPositions[host] = position
+            lastScales[host] = scale
+            lastScrims[host] = scrim
+            val isNew = root !in rootListeners
+            rootListeners.getOrPut(root) { Collections.newSetFromMap(WeakHashMap()) }.add(host)
+            isNew
+        }
+        if (newRoot) root.viewTreeObserver.addOnPreDrawListener { checkMoved(root) }
     }
 
     fun setRefresher(host: View, refresher: () -> Boolean) {
-        refreshers[host] = refresher
+        synchronized(lock) { refreshers[host] = refresher }
     }
 
     private fun refresh(view: View): Boolean {
-        if (refreshers[view]?.invoke() == true) return true
+        val refresher = synchronized(lock) { refreshers[view] }
+        if (refresher?.invoke() == true) return true
         view.background?.invalidateSelf()
         view.invalidate()
         return false
     }
 
     private fun checkMoved(root: View): Boolean {
-        val views = rootListeners[root] ?: return true
-        val settled = settledRoots.remove(root)
-        val dirty = dirtyRoots.remove(root)
+        val views = trackBuffer
+        val settled: Boolean
+        val dirty: Boolean
+        synchronized(lock) {
+            val tracked = rootListeners[root] ?: return true
+            settled = settledRoots.remove(root)
+            dirty = dirtyRoots.remove(root)
+            views.clear()
+            views.addAll(tracked)
+        }
         if (performanceMode && dirty && !settled) settleLater(root)
         val all = settled || (dirty && !performanceMode)
         var refreshed = false
         var deferred = false
-        trackBuffer.clear()
-        trackBuffer.addAll(views)
-        for (view in trackBuffer) {
+        for (view in views) {
             if (!view.isAttachedToWindow || view.windowVisibility != View.VISIBLE) continue
             view.getLocationInWindow(trackLocation)
             val position = packPosition(trackLocation)
             val scale = view.cumulativeScale()
             val scrim = view.cellScrim()
-            if (all || lastPositions[view] != position || lastScales[view] != scale || lastScrims[view] != scrim) {
-                lastPositions[view] = position
-                lastScales[view] = scale
-                lastScrims[view] = scrim
+            val changed = synchronized(lock) {
+                val moved = lastPositions[view] != position || lastScales[view] != scale || lastScrims[view] != scrim
+                if (moved) {
+                    lastPositions[view] = position
+                    lastScales[view] = scale
+                    lastScrims[view] = scrim
+                }
+                all || moved
+            }
+            if (changed) {
                 if (performanceMode && !all) {
                     deferred = true
                 } else if (refresh(view)) {
@@ -201,34 +267,42 @@ object WallpaperGlass {
                 }
             }
         }
-        trackBuffer.clear()
+        views.clear()
         if (deferred) settleLater(root)
         if (refreshed) root.invalidate()
         return true
     }
 
     private fun settleLater(root: View) {
-        val settle = settleRunners.getOrPut(root) {
-            val rootRef = WeakReference(root)
-            Runnable {
-                val target = rootRef.get() ?: return@Runnable
-                settledRoots.add(target)
-                target.invalidate()
+        val settle = synchronized(lock) {
+            settleRunners.getOrPut(root) {
+                val rootRef = WeakReference(root)
+                Runnable {
+                    val target = rootRef.get() ?: return@Runnable
+                    synchronized(lock) { settledRoots.add(target) }
+                    target.invalidate()
+                }
             }
         }
         root.removeCallbacks(settle)
         root.postDelayed(settle, SETTLE_DELAY_MS)
     }
 
+    @Volatile
     var generation = 0
         private set
 
     private fun invalidateTracked() {
         generation++
-        for (root in rootListeners.keys) {
-            if (root == null || !dirtyRoots.add(root)) continue
-            root.invalidate()
+        val roots = synchronized(lock) {
+            rootListeners.keys.filter { root: View? -> root != null && dirtyRoots.add(root) }
         }
+        roots.forEach { it.invalidateOnOwnThread() }
+    }
+
+    private fun View.invalidateOnOwnThread() {
+        val owner = handler?.looper
+        if (owner == null || owner === Looper.myLooper()) invalidate() else postInvalidate()
     }
 
     private var cellLayoutClass: Class<*>? = null
@@ -266,12 +340,14 @@ object WallpaperGlass {
         return (location[0].toLong() shl 32) or (location[1].toLong() and 0xFFFFFFFFL)
     }
 
+    @Volatile
     var offsetX = 0.5f
         set(value) {
             field = value
             offsetUpdates++
         }
 
+    @Volatile
     var zoom = 0f
         set(value) {
             field = value
@@ -284,13 +360,18 @@ object WallpaperGlass {
     private var zoomUpdates = 0L
     private var lastCropInfo: String? = null
     private var lastCrop: Rect? = null
+
+    @Volatile
     private var decodedConfig = UNSET_CONFIG
     private var lastSource: String? = null
     private val lastBoundsInput = IntArray(4)
     private var lastZoomScale = 1f
     private val lastBounds = RectF()
 
+    @Volatile
     private var depthBlur = 0f
+
+    @Volatile
     private var homeBitmap: Bitmap? = null
     private var homeWidth = 0f
     private var homeHeight = 0f
@@ -374,9 +455,9 @@ object WallpaperGlass {
             val blurred = runCatching { GlassShader.boxBlur(rendered, radius) }.onFailure { log(this, it) }.getOrNull()
             mainHandler.post {
                 if (token != homeToken || blurred == null) return@post
-                homeBitmap = blurred
                 homeWidth = width.toFloat()
                 homeHeight = height.toFloat()
+                homeBitmap = blurred
                 invalidateTracked()
             }
         }
@@ -435,8 +516,8 @@ object WallpaperGlass {
         "loading=$loading",
         "copyPath=$lastCopyPath",
         "decode=$lastDecode",
-        "blurSamples=${blurCache.keys.joinToString { "${it.first}/${it.second}" }}",
-        "trackedViews=${listeners.size}",
+        "blurSamples=${synchronized(lock) { blurCache.keys.toList() }.joinToString { "${it.first}/${it.second}" }}",
+        "trackedViews=${synchronized(lock) { listeners.size }}",
         "offsetX=$offsetX",
         "offsetUpdates=$offsetUpdates",
         "zoom=$zoom",
@@ -455,7 +536,7 @@ object WallpaperGlass {
     fun invalidateWallpaper(context: Context) {
         smallBase = null
         sharpBase = null
-        blurCache.clear()
+        synchronized(lock) { blurCache.clear() }
         wallpaperChecked = false
         onOffsetsChanged()
     }
@@ -470,15 +551,20 @@ object WallpaperGlass {
 
     private fun checkWallpaper(context: Context) {
         if (wallpaperChecked) return
-        wallpaperChecked = true
+        synchronized(lock) {
+            if (wallpaperChecked) return
+            wallpaperChecked = true
+        }
         liveWallpaper = runCatching { WallpaperManager.getInstance(context).wallpaperInfo != null }
             .getOrDefault(false)
         if (!liveWallpaper) load(context)
     }
 
     private fun load(context: Context) {
-        if (loading) return
-        loading = true
+        synchronized(lock) {
+            if (loading) return
+            loading = true
+        }
 
         val copy = File(context.cacheDir, WALLPAPER_COPY)
         val userId = Process.myUserHandle().hashCode()
@@ -552,7 +638,7 @@ object WallpaperGlass {
                 loading = false
                 smallBase = result?.first
                 sharpBase = result?.second
-                blurCache.clear()
+                synchronized(lock) { blurCache.clear() }
                 invalidateTracked()
             }
         }
@@ -575,8 +661,10 @@ object WallpaperGlass {
 
     fun ensureDisplay(host: View) {
         val key = configKey(host.resources.configuration)
-        if (decodedConfig == key || decodedConfig == UNSET_CONFIG || loading || liveWallpaper) return
-        decodedConfig = UNSET_CONFIG
+        synchronized(lock) {
+            if (decodedConfig == key || decodedConfig == UNSET_CONFIG || loading || liveWallpaper) return
+            decodedConfig = UNSET_CONFIG
+        }
         invalidateWallpaper(host.context)
         checkWallpaper(host.context)
     }
@@ -607,39 +695,46 @@ object WallpaperGlass {
         val base = sharpBase ?: return null
         if (radius <= 0 && width >= base.width) return base
         val key = width to radius
-        blurCache[key]?.let { return it }
+        synchronized(lock) {
+            blurCache[key]?.let { return it }
 
-        if (pendingBlurs.add(key)) {
-            executor.execute {
-                val blurred = runCatching { GlassShader.sampleBlur(base, min(width, base.width), radius) }
-                    .onFailure { log(this, it) }.getOrNull()
-                mainHandler.post {
-                    pendingBlurs.remove(key)
-                    if (blurred != null && base === sharpBase) {
-                        blurCache[key] = blurred
-                        while (blurCache.size > BLUR_CACHE_SIZE) blurCache.remove(blurCache.keys.first())
-                        invalidateTracked()
+            if (pendingBlurs.add(key)) {
+                executor.execute {
+                    val blurred = runCatching { GlassShader.sampleBlur(base, min(width, base.width), radius) }
+                        .onFailure { log(this, it) }.getOrNull()
+                    mainHandler.post {
+                        val added = synchronized(lock) {
+                            pendingBlurs.remove(key)
+                            if (blurred != null && base === sharpBase) {
+                                blurCache[key] = blurred
+                                while (blurCache.size > BLUR_CACHE_SIZE) blurCache.remove(blurCache.keys.first())
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        if (added) invalidateTracked()
                     }
                 }
             }
-        }
-        val target = GlassShader.sampleSigma(width, radius)
-        var softer: Bitmap? = null
-        var softerSigma = Float.MAX_VALUE
-        var softest: Bitmap? = null
-        var softestSigma = -1f
-        for ((key, bitmap) in blurCache) {
-            val sigma = GlassShader.sampleSigma(key.first, key.second)
-            if (sigma >= target && sigma < softerSigma) {
-                softer = bitmap
-                softerSigma = sigma
+            val target = GlassShader.sampleSigma(width, radius)
+            var softer: Bitmap? = null
+            var softerSigma = Float.MAX_VALUE
+            var softest: Bitmap? = null
+            var softestSigma = -1f
+            for ((key, bitmap) in blurCache) {
+                val sigma = GlassShader.sampleSigma(key.first, key.second)
+                if (sigma >= target && sigma < softerSigma) {
+                    softer = bitmap
+                    softerSigma = sigma
+                }
+                if (sigma > softestSigma) {
+                    softest = bitmap
+                    softestSigma = sigma
+                }
             }
-            if (sigma > softestSigma) {
-                softest = bitmap
-                softestSigma = sigma
-            }
+            return softer ?: softest ?: base
         }
-        return softer ?: softest ?: base
     }
 
     fun draw(
@@ -902,7 +997,7 @@ object WallpaperGlass {
         val bucketHeight = max(1, (bounds.height() * scale).roundToInt())
         val blurRadius = maskBlurRadius(edge * scale)
         val key = listOf(source, bucketWidth, bucketHeight, blurRadius)
-        maskCache[key]?.let { return it }
+        synchronized(lock) { maskCache[key] }?.let { return it }
 
         val padding = maskPadding(edge * scale)
         val sharp = Bitmap.createBitmap(bucketWidth + padding * 2, bucketHeight + padding * 2, Bitmap.Config.ALPHA_8)
@@ -927,8 +1022,10 @@ object WallpaperGlass {
             scale,
             blurRadius * MASK_RAMP
         )
-        if (maskCache.size >= MASK_CACHE_SIZE) maskCache.remove(maskCache.keys.first())
-        maskCache[key] = entry
+        synchronized(lock) {
+            if (maskCache.size >= MASK_CACHE_SIZE) maskCache.remove(maskCache.keys.first())
+            maskCache[key] = entry
+        }
         return entry
     }
 
@@ -984,9 +1081,11 @@ object WallpaperGlass {
             shapeKey ?: System.identityHashCode(path), if (shapeKey == null) generation else 0,
             shadowBounds.width(), shadowBounds.height(), (blur * 8f).roundToInt(), scale
         )
-        val bitmap = shadowCache[key] ?: renderShadow(path, blur, scale).also {
-            shadowCache[key] = it
-            while (shadowCache.size > SHADOW_CACHE_SIZE) shadowCache.remove(shadowCache.keys.first())
+        val bitmap = synchronized(lock) { shadowCache[key] } ?: renderShadow(path, blur, scale).also {
+            synchronized(lock) {
+                shadowCache[key] = it
+                while (shadowCache.size > SHADOW_CACHE_SIZE) shadowCache.remove(shadowCache.keys.first())
+            }
         }
         val padding = shadowPadding(blur)
         shadowDrawPaint.alpha = shadowAlpha
@@ -997,7 +1096,7 @@ object WallpaperGlass {
         canvas.restore()
     }
 
-    private fun Path.isVolatile(generation: Int): Boolean {
+    private fun Path.isVolatile(generation: Int): Boolean = synchronized(lock) {
         val state = shadowGenerations.getOrPut(this) { intArrayOf(generation, 0) }
         if (state[0] == generation) {
             state[1] = 0
@@ -1005,7 +1104,7 @@ object WallpaperGlass {
             state[0] = generation
             state[1]++
         }
-        return state[1] >= VOLATILE_SHADOW_CHANGES
+        state[1] >= VOLATILE_SHADOW_CHANGES
     }
 
     private fun shadowPadding(blur: Float): Float = ceil(blur * (2f + SHADOW_DY_RATIO) + 2f)
