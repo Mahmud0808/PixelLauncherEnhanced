@@ -942,7 +942,7 @@ class FolderResize(context: Context) : ModPack(context) {
             }.getOrNull() ?: return false
 
             list.forEach { params ->
-                params.getFieldSilently("anim").getFieldSilently("mAnimator").callMethodSilently("cancel")
+                params.getFieldSilently("anim")?.getFieldSilently("mAnimator")?.callMethodSilently("cancel")
             }
             val hidden = list.filter { it.getFieldSilently("hidden") == true }.mapNotNull { it.getFieldSilently("item") }
             list.clear()
