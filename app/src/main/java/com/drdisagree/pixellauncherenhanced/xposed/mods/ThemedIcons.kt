@@ -6,8 +6,10 @@ import android.content.Context
 import android.database.Cursor
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.text.TextUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.FORCE_THEMED_ICONS
@@ -36,6 +38,9 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ThemedIcons(context: Context) : ModPack(context) {
@@ -221,14 +226,22 @@ class ThemedIcons(context: Context) : ModPack(context) {
                     val context = param.thisObject.callMethod("getContext") as Context
                     val mDisplay = param.thisObject.getField("mDisplay") as Int
 
-                    param.result = mDisplay.shouldUseTheme(
-                        context,
-                        themesClass,
-                        themeManagerClass,
-                        themePreferenceClass
-                    )
+                    param.result = param.thisObject.canThemeItem(mDisplay, param.thisObject.callMethod("getTag")) &&
+                            mDisplay.shouldUseTheme(
+                                context,
+                                themesClass,
+                                themeManagerClass,
+                                themePreferenceClass
+                            )
                 }
             }
+
+        val cacheLookupFlagClass = findClass(
+            "com.android.launcher3.icons.cache.CacheLookupFlag",
+            suppressError = true
+        )
+
+        preloadThemedLayer(cacheLookupFlagClass)
 
         if (Build.VERSION.SDK_INT >= 37) {
             bubbleTextViewClass
@@ -241,7 +254,8 @@ class ThemedIcons(context: Context) : ModPack(context) {
                     val mHideBadge = param.thisObject.getField("mHideBadge") as Boolean
                     val mSkipUserBadge = param.thisObject.getField("mSkipUserBadge") as Boolean
 
-                    val shouldUseTheme = mDisplay.shouldUseTheme(
+                    val itemInfo = param.args.firstOrNull() ?: param.thisObject.callMethod("getTag")
+                    val shouldUseTheme = param.thisObject.canThemeItem(mDisplay, itemInfo) && mDisplay.shouldUseTheme(
                         context,
                         themesClass,
                         themeManagerClass,
@@ -260,9 +274,6 @@ class ThemedIcons(context: Context) : ModPack(context) {
                     param.result = flags
                 }
 
-            val cacheLookupFlagClass =
-                findClass("com.android.launcher3.icons.cache.CacheLookupFlag")
-
             bubbleTextViewClass
                 .hookMethod("verifyHighRes")
                 .runBefore { param ->
@@ -272,7 +283,7 @@ class ThemedIcons(context: Context) : ModPack(context) {
                     val mDisplay = param.thisObject.getField("mDisplay") as Int
 
                     verifyHighResThemeOverride.set(
-                        mDisplay.shouldUseTheme(
+                        param.thisObject.canThemeItem(mDisplay, param.thisObject.callMethod("getTag")) && mDisplay.shouldUseTheme(
                             context,
                             themesClass,
                             themeManagerClass,
@@ -287,7 +298,7 @@ class ThemedIcons(context: Context) : ModPack(context) {
             cacheLookupFlagClass
                 .hookMethod("updateMask")
                 .runBefore { param ->
-                    if (!appDrawerThemedIcons || param.args[0] != 8) return@runBefore
+                    if (!appDrawerThemedIcons || param.args[0] != LOOKUP_THEMED) return@runBefore
 
                     val addMask = verifyHighResThemeOverride.get() ?: return@runBefore
                     verifyHighResThemeOverride.remove()
@@ -303,7 +314,7 @@ class ThemedIcons(context: Context) : ModPack(context) {
                     val context = param.thisObject.callMethod("getContext") as Context
                     val mDisplay = param.thisObject.getField("mDisplay") as Int
 
-                    if (mDisplay.shouldUseTheme(
+                    if (param.thisObject.canThemeItem(mDisplay, param.args[0]) && mDisplay.shouldUseTheme(
                             context,
                             themesClass,
                             themeManagerClass,
@@ -326,7 +337,7 @@ class ThemedIcons(context: Context) : ModPack(context) {
                 val mDisplay = param.thisObject.getField("mDisplay") as Int
                 val mHideBadge = param.thisObject.getField("mHideBadge") as Boolean
                 val mSkipUserBadge = param.thisObject.getField("mSkipUserBadge") as Boolean
-                val shouldUseTheme = mDisplay.shouldUseTheme(
+                val shouldUseTheme = param.thisObject.canThemeItem(mDisplay, info) && mDisplay.shouldUseTheme(
                     context,
                     themesClass,
                     themeManagerClass,
@@ -514,7 +525,72 @@ class ThemedIcons(context: Context) : ModPack(context) {
             }
     }
 
+    private fun preloadThemedLayer(cacheLookupFlagClass: Class<*>?) {
+        if (cacheLookupFlagClass == null) return
+
+        val supportsThemedLookup = runCatching {
+            cacheLookupFlagClass.getStaticField("DEFAULT_LOOKUP_FLAG").callMethod("updateMask", LOOKUP_THEMED, true)
+        }.getOrNull() != null
+
+        if (!supportsThemedLookup) return
+
+        findClass("com.android.launcher3.model.LoaderTask", suppressError = true)
+            .hookMethod("getAppInfoIconRequestInfo")
+            .suppressError()
+            .runAfter { param ->
+                if (!appDrawerThemedIcons) return@runAfter
+
+                val request = param.result ?: return@runAfter
+                val lookupFlag = request.getFieldSilently("lookupFlag") ?: return@runAfter
+                request.setField("lookupFlag", lookupFlag.withThemedLayer())
+            }
+
+        findClass("com.android.launcher3.icons.IconCache", suppressError = true)
+            .hookMethod("getTitleAndIcon", "getTitleAndIconForApp")
+            .suppressError()
+            .runBefore { param ->
+                if (!appDrawerThemedIcons) return@runBefore
+
+                val index = param.args.indexOfFirst { cacheLookupFlagClass.isInstance(it) }
+                if (index < 0) return@runBefore
+
+                param.args[index] = param.args[index]?.withThemedLayer()
+            }
+    }
+
+    private fun Any.withThemedLayer(): Any {
+        val flags = getFieldSilently("flag") as? Int ?: return this
+        if (flags and (LOOKUP_LOW_RES or LOOKUP_THEMED) != 0) return this
+
+        return callMethod("updateMask", LOOKUP_THEMED, true) ?: this
+    }
+
     private fun Any?.isFolderIcon(): Boolean = this?.javaClass?.name?.endsWith(".FolderAdaptiveIcon") == true
+
+    private fun Any?.canThemeItem(display: Int, itemInfo: Any?): Boolean {
+        if (display !in SEARCH_DISPLAYS) return true
+        if (itemInfo.getFieldSilently("itemType") == ITEM_TYPE_APPLICATION) return true
+
+        val target = this?.searchTarget() ?: return false
+        val shortcut = target.callMethodSilently("getShortcutInfo")
+        if (shortcut != null) return shortcut.callMethodSilently("hasIconResource") == true
+
+        val action = target.callMethodSilently("getSearchAction") ?: return false
+        val icon = action.callMethodSilently("getIcon") as? Icon
+        if (icon != null) return icon.type == Icon.TYPE_RESOURCE
+
+        val extras = action.callMethodSilently("getExtras") as? Bundle
+        return extras?.getString(EXTRA_ICON_CONTENT_URI).isNullOrEmpty()
+    }
+
+    private fun Any.searchTarget(): Any? = searchTargetFields.getOrPut(javaClass) {
+        Optional.ofNullable(
+            generateSequence<Class<*>>(javaClass) { it.superclass }
+                .flatMap { it.declaredFields.asSequence() }
+                .firstOrNull { it.type.name == SEARCH_TARGET_CLASS }
+                ?.apply { isAccessible = true }
+        )
+    }.orElse(null)?.get(this)
 
     private fun Int.shouldUseTheme(
         context: Context,
@@ -543,6 +619,11 @@ class ThemedIcons(context: Context) : ModPack(context) {
         private const val FLAG_NO_BADGE: Int = 1 shl 1
         private const val FLAG_SKIP_USER_BADGE: Int = 1 shl 2
 
+        private const val LOOKUP_LOW_RES: Int = 1 shl 0
+        private const val LOOKUP_THEMED: Int = 1 shl 3
+
+        private const val ITEM_TYPE_APPLICATION: Int = 0
+
         private const val DISPLAY_WORKSPACE: Int = 0
         private const val DISPLAY_ALL_APPS: Int = 1
         private const val DISPLAY_FOLDER: Int = 2
@@ -558,6 +639,12 @@ class ThemedIcons(context: Context) : ModPack(context) {
             DISPLAY_SEARCH_RESULT_APP_ROW
         )
 
+        private val SEARCH_DISPLAYS = setOf(
+            DISPLAY_SEARCH_RESULT,
+            DISPLAY_SEARCH_RESULT_SMALL,
+            DISPLAY_SEARCH_RESULT_APP_ROW
+        )
+
         private val THEMED_DISPLAYS = setOf(
             DISPLAY_WORKSPACE,
             DISPLAY_ALL_APPS,
@@ -568,6 +655,10 @@ class ThemedIcons(context: Context) : ModPack(context) {
             DISPLAY_PREDICTION_ROW,
             DISPLAY_SEARCH_RESULT_APP_ROW
         )
+
+        private const val SEARCH_TARGET_CLASS = "android.app.search.SearchTarget"
+        private const val EXTRA_ICON_CONTENT_URI = "icon_content_uri"
+        private val searchTargetFields = ConcurrentHashMap<Class<*>, Optional<Field>>()
 
         private val verifyHighResThemeOverride = ThreadLocal<Boolean?>()
         private val inTaskIcon = ThreadLocal<Boolean?>()
