@@ -89,7 +89,12 @@ class HideApps(context: Context) : ModPack(context) {
             findClass("com.android.launcher3.appprediction.PredictionRowView")
         val defaultAppSearchAlgorithmClass = findClass(
             "com.android.launcher3.allapps.DefaultAppSearchAlgorithm",
-            "com.android.launcher3.allapps.search.DefaultAppSearchAlgorithm"
+            "com.android.launcher3.allapps.search.DefaultAppSearchAlgorithm",
+            suppressError = true
+        )
+        val universalSearchAlgorithmClass = findClass(
+            "com.android.launcher3.search.universal.UniversalSearchAlgorithm",
+            suppressError = true
         )
         val quickstepLauncherClass =
             findClass("com.android.launcher3.uioverrides.QuickstepLauncher")
@@ -208,85 +213,101 @@ class HideApps(context: Context) : ModPack(context) {
                 }
         }
 
-        try {
-            defaultAppSearchAlgorithmClass
-                .hookMethod("getTitleMatchResult")
-                .throwError()
-                .runBefore { param ->
-                    if (searchHiddenApps) return@runBefore
+        if (defaultAppSearchAlgorithmClass != null) {
+            try {
+                defaultAppSearchAlgorithmClass
+                    .hookMethod("getTitleMatchResult")
+                    .throwError()
+                    .runBefore { param ->
+                        if (searchHiddenApps) return@runBefore
 
-                    val index = if (param.args[0] is Context) 1 else 0
-                    val apps = (param.args[index] as List<*>).toMutableList()
+                        val index = if (param.args[0] is Context) 1 else 0
+                        val apps = (param.args[index] as List<*>).toMutableList()
 
-                    val iterator = apps.iterator()
+                        val iterator = apps.iterator()
+                        iterator.removeMatches()
+
+                        param.args[index] = ArrayList(apps)
+                    }
+            } catch (_: Throwable) {
+                // Method seems to be unused on newer versions of pixel launcher
+                // But still hook it just in case
+
+                fun removeAppResult(param: HookParam) {
+                    if (searchHiddenApps) return
+
+                    val appsIndex = param.args.indexOfFirst {
+                        it::class.java.simpleName == allAppsListClass!!.simpleName
+                    }
+
+                    if (appsIndex < 0) return
+
+                    val apps = param.args[appsIndex]
+                    val data = apps.getField("data") as ArrayList<*>
+
+                    val iterator = data.iterator()
                     iterator.removeMatches()
 
-                    param.args[index] = ArrayList(apps)
-                }
-        } catch (_: Throwable) {
-            // Method seems to be unused on newer versions of pixel launcher
-            // But still hook it just in case
-
-            fun removeAppResult(param: HookParam) {
-                if (searchHiddenApps) return
-
-                val appsIndex = param.args.indexOfFirst {
-                    it::class.java.simpleName == allAppsListClass!!.simpleName
+                    apps.setField("data", ArrayList(data))
+                    param.args[appsIndex] = apps
                 }
 
-                if (appsIndex < 0) return
+                val methodName = (defaultAppSearchAlgorithmClass.declaredMethods.toList()
+                    .union(defaultAppSearchAlgorithmClass.methods.toList()))
+                    .firstOrNull { method ->
+                        Modifier.isStatic(method.modifiers) &&
+                                method.parameterTypes.any { it == String::class.java } &&
+                                method.parameterTypes.any { it.simpleName == allAppsListClass!!.simpleName } &&
+                                method.parameterCount >= 2
+                    }?.name
 
-                val apps = param.args[appsIndex]
-                val data = apps.getField("data") as ArrayList<*>
+                if (methodName != null) {
+                    defaultAppSearchAlgorithmClass
+                        .hookMethod(methodName)
+                        .runBefore { param ->
+                            removeAppResult(param)
+                        }
+                } else {
+                    val baseModelUpdateTaskClass = findClass(
+                        "com.android.launcher3.model.BaseModelUpdateTask",
+                        suppressError = Build.VERSION.SDK_INT >= 36
+                    )
 
-                val iterator = data.iterator()
-                iterator.removeMatches()
+                    launcherModelClass
+                        .hookMethod("enqueueModelUpdateTask")
+                        .runBefore { param ->
+                            val modelUpdateTask = param.args[0]
+                            val taskClass = modelUpdateTask::class.java
 
-                apps.setField("data", ArrayList(data))
-                param.args[appsIndex] = apps
-            }
+                            if (baseModelUpdateTaskClass != null &&
+                                taskClass.simpleName != baseModelUpdateTaskClass.simpleName
+                            ) return@runBefore
 
-            val methodName = (defaultAppSearchAlgorithmClass!!.declaredMethods.toList()
-                .union(defaultAppSearchAlgorithmClass.methods.toList()))
-                .firstOrNull { method ->
-                    Modifier.isStatic(method.modifiers) &&
-                            method.parameterTypes.any { it == String::class.java } &&
-                            method.parameterTypes.any { it.simpleName == allAppsListClass!!.simpleName } &&
-                            method.parameterCount >= 2
-                }?.name
+                            if (!hookedModelUpdateTaskClasses.add(taskClass.name)) return@runBefore
 
-            if (methodName != null) {
-                defaultAppSearchAlgorithmClass
-                    .hookMethod(methodName)
-                    .runBefore { param ->
-                        removeAppResult(param)
-                    }
-            } else {
-                val baseModelUpdateTaskClass = findClass(
-                    "com.android.launcher3.model.BaseModelUpdateTask",
-                    suppressError = Build.VERSION.SDK_INT >= 36
-                )
-
-                launcherModelClass
-                    .hookMethod("enqueueModelUpdateTask")
-                    .runBefore { param ->
-                        val modelUpdateTask = param.args[0]
-                        val taskClass = modelUpdateTask::class.java
-
-                        if (baseModelUpdateTaskClass != null &&
-                            taskClass.simpleName != baseModelUpdateTaskClass.simpleName
-                        ) return@runBefore
-
-                        if (!hookedModelUpdateTaskClasses.add(taskClass.name)) return@runBefore
-
-                        taskClass
-                            .hookMethod("execute")
-                            .runBefore { param2 ->
-                                removeAppResult(param2)
-                            }
-                    }
+                            taskClass
+                                .hookMethod("execute")
+                                .runBefore { param2 ->
+                                    removeAppResult(param2)
+                                }
+                        }
+                }
             }
         }
+
+        universalSearchAlgorithmClass
+            .hookMethod("matchApps")
+            .suppressError()
+            .runBefore { param ->
+                if (searchHiddenApps) return@runBefore
+
+                val apps = (param.args[0] as List<*>).toMutableList()
+
+                val iterator = apps.iterator()
+                iterator.removeMatches()
+
+                param.args[0] = ArrayList(apps)
+            }
 
         @Suppress("UNCHECKED_CAST")
         alphabeticalAppsListClass
