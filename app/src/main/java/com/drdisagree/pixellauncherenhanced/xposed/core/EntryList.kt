@@ -26,6 +26,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerScrollFade
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerHandle
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerScrollbar
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DrawerSearchbar
+import com.drdisagree.pixellauncherenhanced.xposed.mods.ExternalDisplayFix
 import com.drdisagree.pixellauncherenhanced.xposed.mods.FreeformMod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.FolderResize
 import com.drdisagree.pixellauncherenhanced.xposed.mods.GestureMod
@@ -61,6 +62,7 @@ object EntryList {
         BroadcastHook::class.java,
         LauncherUtils::class.java,
         HomePreviewAccess::class.java,
+        ExternalDisplayFix::class.java,
         IconLabels::class.java,
         IconGlass::class.java,
         ThemedIcons::class.java,
