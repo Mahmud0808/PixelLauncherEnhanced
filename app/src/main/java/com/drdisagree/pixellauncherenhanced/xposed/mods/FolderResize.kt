@@ -788,8 +788,9 @@ class FolderResize(context: Context) : ModPack(context) {
         }
 
         private fun animateResize(icon: View, list: ArrayList<Any?>, old: List<Pair<Any, FloatArray>>) {
-            (icon.getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation)?.animator?.cancel()
+            val running = icon.getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation
             icon.removeExtraField(RESIZE_ANIMATION)
+            running?.animator?.cancel()
             val from = icon.getExtraFieldSilently(LAST_RECT) as? RectF ?: return
             val fromCorner = icon.getExtraFieldSilently(LAST_CORNER) as? Float ?: return
             val lastBase = icon.getExtraFieldSilently(LAST_BASE) as? PointF ?: return
