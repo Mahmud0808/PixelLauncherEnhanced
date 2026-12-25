@@ -53,6 +53,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime.modRes
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.log
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
@@ -1128,7 +1129,7 @@ class SmartDrawer(context: Context) : ModPack(context) {
             getExtraFieldSilently(CARD_SLOTS) != null
 
     private fun refreshLists() {
-        appLists.toList().forEach { it.callMethodSilently("onAppsUpdated") }
+        appLists.liveItems().forEach { it.callMethodSilently("onAppsUpdated") }
     }
 
     private fun Any.isSearching(): Boolean {

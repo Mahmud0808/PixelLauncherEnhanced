@@ -15,6 +15,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.Reflection
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -67,7 +68,7 @@ class DarkStatusbar(context: Context) : ModPack(context) {
     }
 
     private fun reapplyAll() {
-        activities.toList().forEach { reapply(it) }
+        activities.liveItems().forEach { reapply(it) }
     }
 
     private fun reapply(activity: Activity) {

@@ -39,6 +39,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.utils.DebugRecorder
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import java.lang.reflect.Modifier
 import java.lang.ref.WeakReference
 import java.text.Collator
@@ -576,7 +577,7 @@ class DrawerFolders(context: Context) : ModPack(context) {
                     if (param.result != null) return@runAfter
                     val id = param.args.firstOrNull() as? Int ?: return@runAfter
                     if (id !in (FOLDER_ID_BASE - MAX_FOLDER_ID)..<FOLDER_ID_BASE) return@runAfter
-                    param.result = folderHolders.values.toList()
+                    param.result = synchronized(folderHolders) { folderHolders.values.liveItems() }
                         .mapNotNull { it.getChildAt(0) }
                         .firstOrNull { it.tag.getFieldSilently("id") == id }
                 }
@@ -789,7 +790,7 @@ class DrawerFolders(context: Context) : ModPack(context) {
 
     private fun drawerFolderIcon(packageName: String): View? {
         val visible = Rect()
-        return folderHolders.values.toList().firstNotNullOfOrNull { container ->
+        return synchronized(folderHolders) { folderHolders.values.liveItems() }.firstNotNullOfOrNull { container ->
             val icon = container.getChildAt(0) ?: return@firstNotNullOfOrNull null
             val entry = icon.getExtraFieldSilently(FOLDER_ENTRY) as? FolderEntry ?: return@firstNotNullOfOrNull null
             if (entry.components.none { it?.packageName == packageName }) return@firstNotNullOfOrNull null
@@ -816,7 +817,7 @@ class DrawerFolders(context: Context) : ModPack(context) {
     private fun Array<Any?>.drawerFolderItem(): Any? = firstOrNull { isDrawerFolderItem(it) }
 
     private fun refreshLists() {
-        appLists.toList().forEach { it.callMethodSilently("onAppsUpdated") }
+        appLists.liveItems().forEach { it.callMethodSilently("onAppsUpdated") }
     }
 
     private fun Any?.isScrimView(): Boolean = this?.javaClass?.name?.endsWith("ScrimView") == true

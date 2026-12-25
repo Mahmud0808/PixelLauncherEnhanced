@@ -8,6 +8,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
@@ -45,7 +46,7 @@ class AppLaunchBlur(context: Context) : ModPack(context) {
         Xprefs.apply {
             mDisableAppLaunchBlur = getBoolean(DISABLE_APP_LAUNCH_BLUR, false)
         }
-        transitionManagers.toList().forEach { applyTransitionManagerState(it) }
+        transitionManagers.liveItems().forEach { applyTransitionManagerState(it) }
     }
 
     private fun applyTransitionManagerState(manager: Any) {

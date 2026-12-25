@@ -30,6 +30,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime.modRes
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.Helpers.toPx
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
@@ -59,7 +60,7 @@ class SearchPillAboveDock(context: Context) : ModPack(context) {
             hidePageIndicator = getBoolean(LAUNCHER_HIDE_PAGE_INDICATOR, false)
         }
 
-        hotseats.toList().forEach { hotseat -> hotseat.post { hotseat.syncPill() } }
+        hotseats.liveItems().forEach { hotseat -> hotseat.post { hotseat.syncPill() } }
     }
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {

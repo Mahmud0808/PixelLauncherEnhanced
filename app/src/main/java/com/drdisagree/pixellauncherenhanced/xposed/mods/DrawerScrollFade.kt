@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.log
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import java.lang.reflect.Method
 import java.util.Collections
 import java.util.WeakHashMap
@@ -63,7 +64,7 @@ class DrawerScrollFade(context: Context) : ModPack(context) {
         }
 
         when (key.firstOrNull()) {
-            DRAWER_SCROLL_FADE -> lists.toList().forEach { it.invalidate() }
+            DRAWER_SCROLL_FADE -> lists.liveItems().forEach { it.invalidate() }
         }
     }
 

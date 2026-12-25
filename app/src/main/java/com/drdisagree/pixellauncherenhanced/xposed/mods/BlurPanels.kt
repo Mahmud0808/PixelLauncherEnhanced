@@ -106,6 +106,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.liveItems
 import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
@@ -1508,7 +1509,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             )
         }
         shadows.keys.removeAll { !it.isAttachedToWindow || !it.isShown }
-        host.updateWidgetShadows(shadows.values.toList())
+        host.updateWidgetShadows(shadows.values.liveItems())
     }
 
     private fun View.smartspaceHost(): ViewGroup? {
@@ -2663,7 +2664,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         instance = WeakReference(this)
     }
 
-    private fun hostSnapshot(): List<View> = synchronized(hosts) { hosts.toList() }
+    private fun hostSnapshot(): List<View> = synchronized(hosts) { hosts.liveItems() }
 
     private val DrawableContainer.currentOrNull: Drawable?
         get() = current

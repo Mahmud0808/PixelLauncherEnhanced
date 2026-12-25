@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -54,6 +55,11 @@ class BlurPanel(private val host: View) {
         nudge = true
         host.background?.invalidateSelf()
         host.invalidate()
+    }
+
+    private fun refreshOnOwnThread() {
+        val owner = host.handler?.looper
+        if (owner == null || owner === Looper.myLooper()) refresh() else host.post { refresh() }
     }
 
     private fun recheckWhenLayerGone(attempt: Int = 0) {
@@ -202,7 +208,8 @@ class BlurPanel(private val host: View) {
     }
 
     companion object {
-        private val panels: MutableSet<BlurPanel> = Collections.newSetFromMap(WeakHashMap())
+        private val panels: MutableSet<BlurPanel> =
+            Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
         private const val REFRESH_DELAY = 300L
         private const val LAYER_RECHECK_DELAY = 50L
@@ -223,12 +230,14 @@ class BlurPanel(private val host: View) {
         }
 
         fun refreshAll() {
-            panels.toList().forEach { it.refresh() }
+            livePanels().forEach { it.refreshOnOwnThread() }
         }
 
         fun refreshAllSoon() {
-            panels.toList().forEach { it.refreshSoon() }
+            livePanels().forEach { it.refreshSoon() }
         }
+
+        private fun livePanels(): List<BlurPanel> = synchronized(panels) { panels.liveItems() }
     }
 
     private fun View.isSettling(): Boolean {
