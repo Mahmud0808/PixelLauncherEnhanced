@@ -164,15 +164,6 @@ class FolderResize(context: Context) : ModPack(context) {
             }
 
         folderIconClass
-            .hookMethod("onLayout")
-            .suppressError()
-            .runAfter { param ->
-                if (!enabled) return@runAfter
-                val icon = param.thisObject as? ViewGroup ?: return@runAfter
-                if (icon.isMultiSpan()) icon.placeLabel()
-            }
-
-        folderIconClass
             .hookMethod("onTouchEvent")
             .suppressError()
             .runAround(before = { param ->
@@ -219,7 +210,10 @@ class FolderResize(context: Context) : ModPack(context) {
             .hookMethod("inflateFolderAndIcon")
             .suppressError()
             .runAfter { param ->
-                val icon = param.result as? View ?: return@runAfter
+                val icon = param.result as? ViewGroup ?: return@runAfter
+                icon.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    if (icon.isMultiSpan()) icon.placeLabel()
+                }
                 val activity = icon.getFieldSilently("mActivity") ?: return@runAfter
                 val original = activity.callMethodSilently("getItemOnClickListener") as? View.OnClickListener
                     ?: return@runAfter
