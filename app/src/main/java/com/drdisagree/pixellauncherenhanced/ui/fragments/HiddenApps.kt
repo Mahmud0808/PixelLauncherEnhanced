@@ -30,6 +30,7 @@ import com.drdisagree.pixellauncherenhanced.databinding.FragmentHiddenAppsBindin
 import com.drdisagree.pixellauncherenhanced.ui.adapters.AppListAdapter
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.dpToPx
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.setupToolbar
+import com.drdisagree.pixellauncherenhanced.utils.RootAppLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -274,6 +275,11 @@ class HiddenApps : Fragment() {
                 val app = AppInfoModel(appName, packageName, appIcon, isSelected)
 
                 appList.add(app)
+            }
+
+            val visiblePackages = resolveInfoList.map { it.activityInfo.packageName }.toSet()
+            RootAppLoader.loadMissingApps(appContext, visiblePackages).mapTo(appList) {
+                it.copy(isSelected = it.packageName in selectedPackages)
             }
 
             appList.sortWith(compareBy<AppInfoModel> { !it.isSelected }.thenBy { it.appName.lowercase() })
