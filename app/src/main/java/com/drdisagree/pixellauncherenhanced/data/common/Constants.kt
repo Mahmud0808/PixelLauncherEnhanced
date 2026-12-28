@@ -47,6 +47,7 @@ object Constants {
     const val GESTURE_PINCH_OUT_APP = "xposed_gesturepinchoutapp"
     const val ALLOW_WALLPAPER_ZOOMING = "xposed_allowwallpaperzooming"
     const val LAUNCHER_HIDE_STATUSBAR = "xposed_launcherhidestatusbar"
+    const val LAUNCHER_HIDE_STATUSBAR_CLOCK = "xposed_launcherhidestatusbarclock"
     const val LAUNCHER_HIDE_TOP_SHADOW = "xposed_launcherhidetopshadow"
     const val LAUNCHER_DARK_STATUSBAR = "xposed_launcherdarkstatusbar"
     const val LAUNCHER_DARK_PAGE_INDICATOR = "xposed_launcherdarkpageindicator"

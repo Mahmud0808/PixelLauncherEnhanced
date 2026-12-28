@@ -128,6 +128,8 @@
     <string name="home_themed_icons_desc">Same as Themed icons in Wallpaper &amp; style</string>
     <string name="hide_launcher_statusbar_title">Hide statusbar</string>
     <string name="hide_launcher_statusbar_desc">Expand quick settings panel once if status bar is not hidden</string>
+    <string name="hide_statusbar_clock_title">Hide status bar clock</string>
+    <string name="hide_statusbar_clock_desc">On home screen pages with a clock widget</string>
     <string name="hide_launcher_top_shadow_title">Hide top shadow</string>
     <string name="hide_launcher_top_shadow_desc">Remove top shadow from home screen</string>
     <string name="dark_launcher_statusbar_title">Force dark statusbar</string>

@@ -33,6 +33,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.GestureMod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.GridOptions
 import com.drdisagree.pixellauncherenhanced.xposed.mods.HideApps
 import com.drdisagree.pixellauncherenhanced.xposed.mods.HideStatusbar
+import com.drdisagree.pixellauncherenhanced.xposed.mods.HideStatusbarClock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.HomePreviewAccess
 import com.drdisagree.pixellauncherenhanced.xposed.mods.HotseatMod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.IconGlass
@@ -77,6 +78,7 @@ object EntryList {
         IconTextSize::class.java,
         SmartSpace::class.java,
         HideStatusbar::class.java,
+        HideStatusbarClock::class.java,
         TopShadow::class.java,
         LauncherSettings::class.java,
         AppSearchAlias::class.java,

@@ -229,6 +229,13 @@
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
             android:defaultValue="false"
+            android:key="xposed_launcherhidestatusbarclock"
+            android:summary="@string/hide_statusbar_clock_desc"
+            android:title="@string/hide_statusbar_clock_title"
+            app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="false"
             android:key="xposed_launcherhidetopshadow"
             android:summary="@string/hide_launcher_top_shadow_desc"
             android:title="@string/hide_launcher_top_shadow_title"
