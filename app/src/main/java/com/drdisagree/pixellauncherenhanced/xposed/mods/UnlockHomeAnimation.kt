@@ -101,11 +101,12 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 restoreTargets()
             }
 
-        launcherClass
+        generateSequence(launcherClass) { it.superclass }
+            .firstOrNull { type -> type.declaredMethods.any { it.name == "onWindowFocusChanged" } }
             .hookMethod("onWindowFocusChanged")
-            .parameters(Boolean::class.javaPrimitiveType!!)
             .suppressError()
             .runAfter { param ->
+                if (param.thisObject !== launcherRef?.get()) return@runAfter
                 if (param.args.getOrNull(0) == true && !handlingUnlock) animateTargets(0L)
             }
     }
