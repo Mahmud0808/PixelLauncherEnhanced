@@ -498,6 +498,14 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 if (folderGlass()) param.result = null
             }
 
+        folderClass
+            .hookMethod("updateBlurEnabled")
+            .suppressError()
+            .runBefore { param ->
+                if (!folderGlass() && folderBackgroundOpacity < 0) return@runBefore
+                if (param.args.getOrNull(0) == true) param.args[0] = false
+            }
+
         findClass("com.android.launcher3.folder.FolderIcon")
             .hookMethod("dispatchDraw")
             .suppressError()
