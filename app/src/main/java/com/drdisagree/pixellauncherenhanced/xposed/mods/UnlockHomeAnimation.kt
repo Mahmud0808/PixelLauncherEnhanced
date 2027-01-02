@@ -4,6 +4,8 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.animation.PathInterpolator
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_INTENSITY
@@ -47,6 +50,9 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     @Volatile
     private var armed = true
+
+    @Volatile
+    private var returningFromLock = false
     private val pendingLock = Any()
     private var pendingPrepare = false
     private var pendingPlay: PendingPlay? = null
@@ -72,7 +78,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     override fun handleLoadPackage(loadedPackage: LoadedPackage) {
         floatingViewClass = findClass("com.android.launcher3.AbstractFloatingView", suppressError = true)
-        registerScreenOff(mContext)
+        registerScreenEvents(mContext)
 
         findClass("com.android.quickstep.SystemUiProxy", suppressError = true)
             .hookMethod("setLauncherUnlockAnimationController")
@@ -93,6 +99,15 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 (param.thisObject as? Activity)?.let { launcherRef = WeakReference(it) }
             }
 
+        launcherClass.declaring("onStart")
+            .hookMethod("onStart")
+            .suppressError()
+            .runBefore { param ->
+                val launcher = param.thisObject as? Activity ?: return@runBefore
+                if (launcher !== launcherRef?.get()) return@runBefore
+                playWithoutEvent(launcher)
+            }
+
         launcherClass
             .hookMethod("onPause")
             .suppressError()
@@ -101,8 +116,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 restoreTargets()
             }
 
-        generateSequence(launcherClass) { it.superclass }
-            .firstOrNull { type -> type.declaredMethods.any { it.name == "onWindowFocusChanged" } }
+        launcherClass.declaring("onWindowFocusChanged")
             .hookMethod("onWindowFocusChanged")
             .suppressError()
             .runAfter { param ->
@@ -111,6 +125,10 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             }
     }
 
+    private fun Class<*>?.declaring(method: String): Class<*>? =
+        generateSequence(this) { it.superclass }
+            .firstOrNull { type -> type.declaredMethods.any { it.name == method } }
+
     private fun hookUnlockController(controllerClass: Class<*>) {
         if (!hookedControllerClasses.add(controllerClass)) return
 
@@ -118,6 +136,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             .hookMethod("prepareForUnlock")
             .suppressError()
             .runBefore { param ->
+                returningFromLock = false
                 if (!enabled || param.args.getOrNull(0) == true) return@runBefore
                 param.result = null
                 handlingUnlock = true
@@ -187,21 +206,73 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         }
     }
 
-    private fun registerScreenOff(context: Context) {
+    private fun registerScreenEvents(context: Context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                armed = true
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        armed = true
+                        noteKeyguard()
+                    }
+
+                    Intent.ACTION_SCREEN_ON -> noteKeyguard()
+
+                    Intent.ACTION_USER_PRESENT -> {
+                        if (isLauncherVisible() || !isLauncherOnTop()) returningFromLock = false
+                    }
+                }
             }
         }
-        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             } else {
                 context.registerReceiver(receiver, filter)
             }
             ModuleRuntime.onDispose { runCatching { context.unregisterReceiver(receiver) } }
         }
+    }
+
+    private fun isKeyguardLocked(): Boolean =
+        mContext.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    private fun isLauncherVisible(): Boolean =
+        launcherRef?.get()?.window?.decorView?.windowVisibility == View.VISIBLE
+
+    @Suppress("DEPRECATION")
+    private fun isLauncherOnTop(): Boolean = runCatching {
+        mContext.getSystemService(ActivityManager::class.java)
+            ?.getRunningTasks(1)?.firstOrNull()?.topActivity?.packageName == mContext.packageName
+    }.getOrDefault(false)
+
+    private fun noteKeyguard() {
+        if (enabled && isKeyguardLocked()) returningFromLock = true
+    }
+
+    private fun playWithoutEvent(launcher: Activity) {
+        if (!enabled || !returningFromLock || !armed || handlingUnlock) return
+        returningFromLock = false
+        prepareTargets()
+        if (prepared) animateOnFirstDraw(launcher.window.decorView)
+    }
+
+    private fun animateOnFirstDraw(view: View) {
+        view.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                view.viewTreeObserver.removeOnPreDrawListener(this)
+                if (prepared && !handlingUnlock) {
+                    armed = false
+                    prepareTargets()
+                    animateTargets(0L)
+                }
+                return true
+            }
+        })
     }
 
     private class PendingPlay(val unlocked: Boolean, val startDelay: Long, val duration: Long)
@@ -235,6 +306,11 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             this.duration = (total / speedMultiplier).toLong()
             interpolator = null
             addUpdateListener { animation ->
+                if (running.count { it.view.isAttachedToWindow } < minOf(2, running.size)) {
+                    restoreTargets()
+                    BlurPanel.refreshAllSoon()
+                    return@addUpdateListener
+                }
                 val fraction = animation.animatedFraction
                 running.forEachIndexed { index, target ->
                     val itemStart = itemStarts[index]
@@ -311,6 +387,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         pages.forEach { page -> (page.cellContainer() ?: page).let { views += it.visibleChildren() } }
         if (hotseat != null && hotseat.visibility == View.VISIBLE) {
             hotseat.cellContainer()?.let { views += it.visibleChildren() }
+            if (views.isEmpty()) return emptyList()
             (hotseat.getFieldSilently("mQsb") as? View)?.takeIf { it.visibility == View.VISIBLE }?.let { views += it }
         }
 
